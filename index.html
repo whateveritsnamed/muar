@@ -82,11 +82,7 @@ main{display:flex;align-items:center;flex-direction:column;justify-content:cente
 h1,h2,p{margin:0}
 h1{font-size:clamp(2rem,min(5.5vw,10svh),6.6rem);letter-spacing:-.066em;font-weight:700;line-height:1.14;text-align:center}
 :root[lang=ru] h1{font-size:clamp(1.8rem,min(4.95vw,9.5svh),6rem)}
-#choose{letter-spacing:inherit;gap:.22em;min-height:44px;--press:.965;border-radius:12px;line-height:inherit}
-#caret{width:.42em;height:.42em;stroke-width:2.55;margin-top:.14em}
-.chevron{width:18px;height:18px;transition:transform .43s var(--out),color .3s ease}
-[aria-expanded=true] .chevron{transform:rotate(180deg)}
-#genre{margin:clamp(6px,1.3svh,16px) 0 0;font-size:clamp(1rem,1.62vw,1.65rem);font-weight:500;line-height:1.5;letter-spacing:-.03em;white-space:nowrap;transition:opacity .2s,transform .28s var(--out)}
+#genre{margin:clamp(6px,1.3svh,16px) 0 0;font-size:clamp(1rem,1.62vw,1.65rem);font-weight:500;line-height:1.5;letter-spacing:-.03em;white-space:nowrap}
 .swap{position:relative;display:inline-grid;place-items:center}
 .swap>span{display:block;white-space:nowrap;grid-area:1/1}
 .swap .past{position:absolute;inset:auto;pointer-events:none}
@@ -121,14 +117,14 @@ h1{font-size:clamp(2rem,min(5.5vw,10svh),6.6rem);letter-spacing:-.066em;font-wei
 .icon{width:44px;height:44px;border-radius:50%;--press:.86}
 .icon svg{width:21px;height:21px}
 #settings{position:relative;display:flex}
-#menu,#moods{overscroll-behavior:contain;overflow:auto;scrollbar-width:thin;pointer-events:auto}
 #menu{
   --segment-radius:21px;--menu-padding:24px;
+  overscroll-behavior:contain;overflow:auto;scrollbar-width:thin;pointer-events:auto;
   position:absolute;right:0;top:calc(100% + 15px);width:min(360px,calc(100vw - var(--side)*2));
   padding:15px var(--menu-padding) 18px;border-radius:calc(var(--segment-radius) + var(--menu-padding) + var(--edge-width));
   max-height:calc(100dvh - var(--top) - 96px - env(safe-area-inset-bottom));transform-origin:top right;--offset:translateY(-12px) scale(.93);
 }
-#menu[data-open=false],#moods[data-open=false]{pointer-events:none}
+#menu[data-open=false]{pointer-events:none}
 #menu .item{--lag:calc(var(--order,0)*35ms)}
 .segment{display:grid;grid-template-columns:48px 48px;height:calc(2 * var(--segment-radius));background:var(--tint);border-radius:var(--segment-radius);padding:3px;position:relative}
 .segment:before{content:'';position:absolute;inset:3px auto 3px 3px;width:48px;background:var(--fg);border-radius:40px;transition:transform .39s var(--glide),background-color .42s ease}
@@ -138,15 +134,19 @@ h1{font-size:clamp(2rem,min(5.5vw,10svh),6.6rem);letter-spacing:-.066em;font-wei
 .segment svg{width:19px;height:19px;transition:transform .6s var(--out)}
 .segment button[aria-pressed=true] svg{transform:rotate(30deg)}
 #dark[aria-pressed=true] svg{transform:rotate(-18deg)}
-#moodPicker{position:relative;z-index:1}
-#moodPicker:has([aria-expanded=true])+#genre{opacity:0;transform:translateY(-5px)}
-.mood-position{position:absolute;top:calc(100% + 14px);left:50%;transform:translateX(-50%)}
-#moods{border-radius:24px;padding:8px;width:min(224px,calc(100vw - 32px));transform-origin:top center;max-height:calc(50dvh + 12px)}
-.mood{--press:.98;display:flex;gap:12px;width:100%;height:50px;padding:0 16px;border-radius:16px;justify-content:flex-start;font-size:1.04rem;letter-spacing:-.02em;font-weight:550}
+#choose{width:100%;--press:.98;border-radius:var(--segment-radius)}
+#moodValue{display:flex;align-items:center;justify-content:center;gap:6px;min-width:102px;height:calc(2 * var(--segment-radius));padding:0 12px;background:var(--tint);border-radius:var(--segment-radius);font-size:.9rem;font-weight:700}
+#caret{width:16px;height:16px;stroke-width:2.2;transition:transform .4s var(--out)}
+#choose[aria-expanded=true] #caret{transform:rotate(180deg)}
+#menuBody{display:grid;border-top:1px solid var(--line);margin-top:12px;padding-top:12px}
+#mixer,#moods{grid-area:1/1}
+#mixer{transition:opacity .22s,transform .32s var(--out)}
+#mixer[inert]{opacity:0;transform:translateY(6px)}
+#moods{display:grid;grid-auto-rows:1fr;transform-origin:top center}
+.mood{--press:.98;min-height:44px;padding:0 16px;border-radius:var(--segment-radius);justify-content:flex-start;font-size:1.04rem;letter-spacing:-.02em;font-weight:550}
 .mood[aria-pressed=true]{background:var(--fg);color:var(--inv)}
 .mood[aria-pressed=true]:after{content:'';width:12px;height:6px;border:solid currentColor;border-width:0 0 2px 2px;transform:translateY(-2px) rotate(-45deg);margin-left:auto}
 h2{font-size:1.36rem;font-weight:700;line-height:1.3;letter-spacing:-.04em}
-#mixer{border-top:1px solid var(--line);margin-top:12px;padding-top:12px}
 #mixerHead,.mix-row,.stepper{display:flex;align-items:center;justify-content:space-between}
 #mixerHead{margin-right:-9px;min-height:44px}
 #reset svg{width:19px;height:19px}
@@ -161,7 +161,7 @@ h2{font-size:1.36rem;font-weight:700;line-height:1.3;letter-spacing:-.04em}
 #message{position:fixed;top:78px;left:0;right:0;width:fit-content;margin:auto;border-radius:20px;max-width:92vw;font-size:.9rem;z-index:10;padding:12px 18px}
 .primary{width:100%;border-radius:26px;height:44px;font-size:.94rem;font-weight:700;color:var(--inv);background:var(--fg)}
 @media(hover:hover){
-  .icon:enabled:hover,.mood[aria-pressed=false]:hover,.stepper button:enabled:hover{background-color:var(--tint)}
+  .mood[aria-pressed=false]:hover{background-color:var(--tint)}
   #menuButton[aria-expanded=false]:hover i:first-child{transform:translateY(-7px)}
   #menuButton[aria-expanded=false]:hover i:last-child{transform:translateY(7px)}
   #choose[aria-expanded=false]:hover #caret{transform:translateY(3px)}
@@ -188,7 +188,7 @@ h2{font-size:1.36rem;font-weight:700;line-height:1.3;letter-spacing:-.04em}
   .mix-row{font-size:.92rem;min-height:46px}
   #menu{--menu-padding:15px;padding-block:10px}
   .stepper button{width:38px}
-  #mixer{padding-top:7px;margin-top:8px}
+  #menuBody{padding-top:7px;margin-top:8px}
 }
 @media(max-height:560px) and (orientation:landscape){
   :root{--top:max(6px,env(safe-area-inset-top))}
@@ -196,11 +196,6 @@ h2{font-size:1.36rem;font-weight:700;line-height:1.3;letter-spacing:-.04em}
   #play{--size:clamp(50px,18svh,82px);margin-top:5svh}
   #genre{font-size:.94rem;margin-top:2px}
   #menu{top:calc(100% + 6px);max-height:calc(100dvh - var(--top) - 70px - env(safe-area-inset-bottom))}
-}
-@media(max-height:520px){
-  main:has(#choose[aria-expanded=true]){transform:translateY(min(0px,48svh - 210px))}
-  #moods{max-height:calc(100dvh - 94px)}
-  .mood{height:40px}
 }
 @media(prefers-reduced-motion:reduce){
  *,*:before,*:after{animation:none!important;transition:none!important}
@@ -256,53 +251,60 @@ h2{font-size:1.36rem;font-weight:700;line-height:1.3;letter-spacing:-.04em}
           </button>
         </div>
       </div>
-      <section id="mixer" aria-labelledby="mixerTitle">
-        <div id="mixerHead" class="item" style="--order:2">
-          <h2 id="mixerTitle">Микшер</h2>
-          <button id="reset" class="icon" aria-label="Сбросить настройки" disabled><svg aria-hidden="true"><use href="#i-back"/></svg></button>
-        </div>
-        <div class="mix-row item" style="--order:3" role="group" aria-label="Темп">
-          <span id="tempoLabel">Темп</span>
-          <div class="stepper">
-            <button id="minus" aria-label="Медленнее" title="Медленнее"><svg><use href="#i-minus"/></svg></button>
-            <output class="swap" id="tempo" aria-live="polite" title="Ударов в минуту"><span id="bpm"></span></output>
-            <button id="plus" aria-label="Быстрее" title="Быстрее"><svg><use href="#i-plus"/></svg></button>
+      <button id="choose" class="mix-row item" style="--order:2" aria-expanded="false" aria-controls="moods">
+        <span id="moodLabel">Настроение</span>
+        <span id="moodValue">
+          <span class="swap"><span id="currentMood"></span></span>
+          <svg id="caret" aria-hidden="true" viewBox="0 0 24 24"><path d="m5 9 7 7 7-7"/></svg>
+        </span>
+      </button>
+      <div id="menuBody">
+        <div id="moods" class="layer" role="group" aria-labelledby="moodLabel" hidden></div>
+        <section id="mixer" aria-labelledby="mixerTitle">
+          <div id="mixerHead" class="item" style="--order:3">
+            <h2 id="mixerTitle">Микшер</h2>
+            <button id="reset" class="icon" aria-label="Сбросить настройки" disabled><svg aria-hidden="true"><use href="#i-back"/></svg></button>
           </div>
-        </div>
-        <div class="mix-row item" role="group" style="--order:4" aria-label="Бас">
-          <span id="part1">Бас</span>
-          <div class="stepper">
-            <button id="less1" title="Меньше" aria-label="Бас — меньше"><svg><use href="#i-minus"/></svg></button>
-            <span class="marks" id="mark1" role="img" aria-label="Уровень"><i></i><i></i><i></i><i></i><i></i></span>
-            <button id="more1" title="Больше" aria-label="Бас — больше"><svg><use href="#i-plus"/></svg></button>
+          <div class="mix-row item" style="--order:4" role="group" aria-label="Темп">
+            <span id="tempoLabel">Темп</span>
+            <div class="stepper">
+              <button id="minus" aria-label="Медленнее" title="Медленнее"><svg><use href="#i-minus"/></svg></button>
+              <output class="swap" id="tempo" aria-live="polite" title="Ударов в минуту"><span id="bpm"></span></output>
+              <button id="plus" aria-label="Быстрее" title="Быстрее"><svg><use href="#i-plus"/></svg></button>
+            </div>
           </div>
-        </div>
-        <div class="mix-row item" role="group" style="--order:5" aria-label="Аккорды">
-          <span id="part2">Аккорды</span>
-          <div class="stepper">
-            <button id="less2" title="Меньше" aria-label="Аккорды — меньше"><svg><use href="#i-minus"/></svg></button>
-            <span class="marks" id="mark2" role="img" aria-label="Уровень"><i></i><i></i><i></i><i></i><i></i></span>
-            <button id="more2" title="Больше" aria-label="Аккорды — больше"><svg><use href="#i-plus"/></svg></button>
+          <div class="mix-row item" role="group" style="--order:5" aria-label="Бас">
+            <span id="part1">Бас</span>
+            <div class="stepper">
+              <button id="less1" title="Меньше" aria-label="Бас — меньше"><svg><use href="#i-minus"/></svg></button>
+              <span class="marks" id="mark1" role="img" aria-label="Уровень"><i></i><i></i><i></i><i></i><i></i></span>
+              <button id="more1" title="Больше" aria-label="Бас — больше"><svg><use href="#i-plus"/></svg></button>
+            </div>
           </div>
-        </div>
-        <div class="mix-row item" role="group" style="--order:6" aria-label="Доп. удары">
-          <span id="part4">Доп. удары</span>
-          <div class="stepper">
-            <button id="less4" title="Меньше" aria-label="Доп. удары — меньше"><svg><use href="#i-minus"/></svg></button>
-            <span class="marks" id="mark4" role="img" aria-label="Уровень"><i></i><i></i><i></i><i></i><i></i></span>
-            <button id="more4" title="Больше" aria-label="Доп. удары — больше"><svg><use href="#i-plus"/></svg></button>
+          <div class="mix-row item" role="group" style="--order:6" aria-label="Аккорды">
+            <span id="part2">Аккорды</span>
+            <div class="stepper">
+              <button id="less2" title="Меньше" aria-label="Аккорды — меньше"><svg><use href="#i-minus"/></svg></button>
+              <span class="marks" id="mark2" role="img" aria-label="Уровень"><i></i><i></i><i></i><i></i><i></i></span>
+              <button id="more2" title="Больше" aria-label="Аккорды — больше"><svg><use href="#i-plus"/></svg></button>
+            </div>
           </div>
-        </div>
-      </section>
+          <div class="mix-row item" role="group" style="--order:7" aria-label="Доп. удары">
+            <span id="part4">Доп. удары</span>
+            <div class="stepper">
+              <button id="less4" title="Меньше" aria-label="Доп. удары — меньше"><svg><use href="#i-minus"/></svg></button>
+              <span class="marks" id="mark4" role="img" aria-label="Уровень"><i></i><i></i><i></i><i></i><i></i></span>
+              <button id="more4" title="Больше" aria-label="Доп. удары — больше"><svg><use href="#i-plus"/></svg></button>
+            </div>
+          </div>
+        </section>
+      </div>
     </section>
   </div>
 </header>
 <main>
   <div id="info">
-    <div id="moodPicker">
-      <h1><button id="choose" aria-expanded="false" aria-controls="moods" title="Выбрать настроение"><span class="swap" aria-live="polite"><span id="title"></span></span><svg id="caret" class="chevron" aria-hidden="true" viewBox="0 0 24 24"><path d="m4 8 8 8 8-8"/></svg></button></h1>
-      <div class="mood-position"><nav class="frost layer" id="moods" aria-label="Настроение" hidden></nav></div>
-    </div>
+    <h1 class="swap" aria-live="polite"><span id="title"></span></h1>
     <div class="swap" id="genre"><span id="genreName"></span></div>
   </div>
   <button id="play" class="transport" aria-label="Воспроизвести" title="Воспроизвести (пробел)"><svg class="triangle"><use href="#i-play"/></svg><svg class="pause"><use href="#i-pause"/></svg></button>
@@ -803,7 +805,6 @@ function swap(id,value,travel=7){
   const ghost=ghosts.get(el)
   if(ghost)ghost.remove()
   const moving=last&&!reduceMotion.matches&&el.animate&&el.offsetWidth
-  const width=moving?el.offsetWidth:0
   el.textContent=value
   if(!moving)return
   const prev=document.createElement('span')
@@ -815,7 +816,6 @@ function swap(id,value,travel=7){
   const out=soften(prev,[{opacity:1,transform:'translateY(0)'},{opacity:0,transform:'translateY('+(-travel)+'px)'}],d*.71)
   out.onfinish=()=>{prev.remove();if(ghosts.get(el)===prev)ghosts.delete(el)}
   soften(el,[{opacity:0,transform:'translateY('+travel+'px)'},{opacity:1,transform:'translateY(0)'}],d)
-  if(id==='title')soften($('caret'),[{translate:(width-el.offsetWidth)/2+'px 0'},{translate:'0px 0'}],d)
 }
 let notice=0,messageKey=''
 function notify(key){
@@ -868,7 +868,7 @@ function languageLabels(){
   for(const key of ['en','ru'])$('lang-'+key).setAttribute('aria-pressed',String(key===lang))
   for(const key of ['light','dark'])buttonLabel(key,labels[key])
   $('choose').title=labels.choose
-  $('moods').setAttribute('aria-label',labels.mood)
+  $('moodLabel').textContent=labels.mood
   for(const [index,el] of Array.from($('moods').children).entries()){
     el.textContent=labels.names[index]
   }
@@ -1001,7 +1001,7 @@ $('play').onclick=toggleMusic
 function pick(index){
   mood=index;state=presets[mood]
   refresh();syncAudio()
-  closePanel(true)
+  setMoodList(false,true)
 }
 const previous=()=>pick((mood+moods.length-1)%moods.length)
 const next=()=>pick((mood+1)%moods.length)
@@ -1013,6 +1013,7 @@ if(media){
 
 function refresh(){
   swap('title',labels.names[mood])
+  swap('currentMood',labels.names[mood],4)
   swap('genreName',state.genre,5)
   $('mesh').style.setProperty('--hue',state.hue+'deg')
   document.querySelectorAll('.mood').forEach((el,i)=>el.setAttribute('aria-pressed',String(i===mood)))
@@ -1027,39 +1028,41 @@ moods.forEach((_,i)=>{
   b.onclick=()=>pick(i)
   $('moods').append(b)
 })
-let activePanel=null
+function isOpen(id){
+  return $(id).dataset.open==='true'
+}
 function menuLabel(){
-  buttonLabel('menuButton',activePanel==='menu'?labels.closeMenu:labels.openMenu)
+  buttonLabel('menuButton',isOpen('menu')?labels.closeMenu:labels.openMenu)
 }
-function trigger(panel){
-  return $(panel==='menu'?'menuButton':'choose')
+function setMoodList(open,restoreFocus=false){
+  if(open===isOpen('moods'))return
+  $('choose').setAttribute('aria-expanded',String(open))
+  $('mixer').inert=open
+  if(restoreFocus)$('choose').focus({preventScroll:true})
+  if(open)reveal($('moods'))
+  else dismiss($('moods'))
 }
-function closePanel(restoreFocus=false){
-  if(!activePanel)return
-  const panel=activePanel
-  activePanel=null
-  trigger(panel).setAttribute('aria-expanded','false')
-  if(restoreFocus)trigger(panel).focus({preventScroll:true})
-  dismiss($(panel))
+function closeMenu(restoreFocus=false){
+  if(!isOpen('menu'))return
+  setMoodList(false)
+  if(restoreFocus)$('menuButton').focus({preventScroll:true})
+  $('menuButton').setAttribute('aria-expanded','false')
+  dismiss($('menu'))
   menuLabel()
 }
-function togglePanel(panel){
-  const wasOpen=activePanel===panel
-  closePanel()
-  if(wasOpen)return
-  activePanel=panel
-  trigger(panel).setAttribute('aria-expanded','true')
+$('menuButton').onclick=()=>{
+  if(isOpen('menu'))return closeMenu()
+  $('menuButton').setAttribute('aria-expanded','true')
+  reveal($('menu'))
+  $('menu').scrollTop=0
   menuLabel()
-  reveal($(panel))
-  $(panel).scrollTop=0
 }
-$('menuButton').onclick=()=>togglePanel('menu')
-$('choose').onclick=()=>togglePanel('moods')
-function outsidePanel(e){
-  if(activePanel&&!$(activePanel==='menu'?'settings':'moodPicker').contains(e.target))closePanel()
+$('choose').onclick=()=>setMoodList(!isOpen('moods'))
+function outsideMenu(e){
+  if(!$('settings').contains(e.target))closeMenu()
 }
-document.addEventListener('pointerdown',outsidePanel)
-document.addEventListener('focusin',outsidePanel)
+document.addEventListener('pointerdown',outsideMenu)
+document.addEventListener('focusin',outsideMenu)
 function reflectTheme(){
   setTheme()
   for(const key of ['light','dark'])$(key).setAttribute('aria-pressed',String(document.documentElement.dataset.theme===key))
@@ -1132,13 +1135,14 @@ $('reset').onclick=()=>{
 document.addEventListener('keydown',e=>{
   if(e.ctrlKey||e.altKey||e.metaKey)return
   if(e.key==='Escape'){
-    closePanel(true)
+    if(isOpen('moods'))setMoodList(false,true)
+    else closeMenu(true)
   }else if(e.code==='Space'&&!e.target.closest('button,input')&&!e.repeat){
     e.preventDefault()
     const active=$('play')
     press(active);release(active)
     toggleMusic()
-  }else if(!activePanel){
+  }else if(!isOpen('menu')){
     if(e.code==='KeyF'&&!e.repeat)toggleScreen()
     if(e.key==='ArrowRight')next()
     if(e.key==='ArrowLeft')previous()

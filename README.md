@@ -6,7 +6,7 @@ Open a local copy of [index.html](index.html) in a browser. The file includes th
 
 ## Moods
 
-The player opens on **Focus** and waits for you to press **Play**. Select the mood name to choose one of the five moods. Each mood has its own sound and color palette.
+The player opens on **Focus** and waits for you to press **Play**. Open the menu in the top right corner and select **Mood** to see all five moods. A checkmark shows the current selection. Choose a mood to return to its mixer.
 
 | English | Russian | Genre | Default BPM |
 | --- | --- | --- | --- |
@@ -18,7 +18,7 @@ The player opens on **Focus** and waits for you to press **Play**. Select the mo
 
 ## Controls
 
-Open the menu in the top right corner to change the language, switch themes or adjust the mixer. The two lines of the menu button rotate into a cross. Press it again or tap outside the menu to close it.
+The menu also lets you change the language, switch themes and adjust the mixer. The two lines of the menu button rotate into a cross. Press it again or tap outside the menu to close it.
 
 - **Tempo** changes the tempo in steps of 1 BPM, from 85 to 145 BPM.
 - **Bass**, **Chords** and **Extra beats** each have five levels and an **Off** setting.
@@ -31,9 +31,9 @@ Each mood keeps its own tempo and mix until you reload the page. During playback
 | Space | Play or pause when no button has focus. |
 | ← / → | Switch to the previous or next mood. |
 | F | Enter or leave full screen where supported. |
-| Esc | Close the mood list or settings menu. |
+| Esc | Close the mood list first, then the menu. |
 
-The arrow keys and F work when both the mood list and settings menu are closed. On devices with Media Session support, the previous and next track controls switch moods.
+The arrow keys and F work when the menu is closed. On devices with Media Session support, the previous and next track controls switch moods.
 
 ## Structure
 
@@ -53,6 +53,6 @@ When browser storage is available, muar saves manual choices in `localStorage` u
 
 ## Verification
 
-Open [index.html](index.html) and play **Focus**. Open the menu, set the tempo to 120 BPM and turn **Bass** off. Close the menu, switch to **Night** and go back to **Focus**. Reopen the menu and check that the tempo is still 120 BPM and the bass is off. Press **Reset settings** and check that the tempo returns to 118 BPM and the bass returns to level 4.
+Open [index.html](index.html) and play **Focus**. Open the menu, set the tempo to 120 BPM and turn **Bass** off. Use **Mood** to switch to **Night** and back to **Focus**. Check that the tempo is still 120 BPM and the bass is off. Press **Reset settings** and check that the tempo returns to 118 BPM and the bass returns to level 4.
 
 Change the tempo again, switch the language and theme, then reload. The language and theme should persist. Check that the player opens on **Focus** at 118 BPM with playback paused.
