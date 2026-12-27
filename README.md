@@ -41,7 +41,7 @@ The first script in [index.html](index.html) applies the language and theme befo
 
 On the first press of **Play**, `unpack` decodes the 19 samples in `BANK`. The `Muar` class sequences them in eight-bar phrases and mixes six parts in stereo. `initialize` connects the engine to Web Audio through an `AudioWorkletNode`. If the worklet cannot start, it calls `createScriptProcessor` instead.
 
-`createMesh` draws a single full-screen gradient with Canvas 2D. During playback, `createMotion` uses the tempo and the output levels of the six parts to move the colors with the music. The background stops moving when the page is hidden or the system requests reduced motion.
+`createMesh` blends seven moving colors into a single full-screen gradient with Canvas 2D. Each mood has a warm palette for each theme. The colors follow separate paths and swirl around two moving points. During playback, `createMotion` uses the tempo and the output levels of the six parts to adjust the speed and spread of the colors. The background stops moving when the page is hidden or the system requests reduced motion.
 
 Keep the SIL Open Font License with the embedded Manrope fonts.
 
