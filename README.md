@@ -18,7 +18,7 @@ The player opens on **Focus** and waits for you to press **Play**. Select the mo
 
 ## Controls
 
-Open the menu in the top right corner to change the language, switch themes or adjust the mixer. The menu button turns into a cross. Press it again or tap outside the menu to close it.
+Open the menu in the top right corner to change the language, switch themes or adjust the mixer. The two lines of the menu button rotate into a cross. Press it again or tap outside the menu to close it.
 
 - **Tempo** changes the tempo in steps of 1 BPM, from 85 to 145 BPM.
 - **Bass**, **Chords** and **Extra beats** each have five levels and an **Off** setting.
@@ -41,7 +41,7 @@ The first script in [index.html](index.html) applies the language and theme befo
 
 On the first press of **Play**, `unpack` decodes the 19 samples in `BANK`. The `Muar` class sequences them in eight-bar phrases and mixes six parts in stereo. `initialize` connects the engine to Web Audio through an `AudioWorkletNode`. If the worklet cannot start, it calls `createScriptProcessor` instead.
 
-`createTile` draws each mesh gradient with Canvas 2D. The black grid stays fixed while the colors drift. During playback, `createMotion` uses the tempo and the output levels of the six parts to move the gradients with the music. The background stops moving when the page is hidden or the system requests reduced motion.
+`createMesh` draws a single full-screen gradient with Canvas 2D. During playback, `createMotion` uses the tempo and the output levels of the six parts to move the colors with the music. The background stops moving when the page is hidden or the system requests reduced motion.
 
 Keep the SIL Open Font License with the embedded Manrope fonts.
 
