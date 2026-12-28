@@ -210,6 +210,7 @@ function checkMeshIntro(){
     const render=meshRenderer(i)
     assert.ok(render(0,0,0).every(value=>value===255))
     const partial=render(0,0,.45),full=render(0,0)
+    assert.ok(!partial.equals(render(.08,0,.45)),moods[i].name)
     // At a fixed phase a uniform fade would expose each pixel in the same proportion.
     const coverage=[]
     for(let k=0;k<full.length;k+=4){
@@ -218,9 +219,11 @@ function checkMeshIntro(){
       if(end>0)coverage.push(start/end)
     }
     assert.ok(Math.max(...coverage)-Math.min(...coverage)>.4,moods[i].name)
-    assert.ok(render(0,0,.999).equals(full))
+    // The last color keeps changing until the end, within one 8-bit rounding step.
+    assert.ok(render(0,0,.999).every((value,k)=>Math.abs(value-full[k])<=1))
+    assert.ok(render(0,0,1).equals(full))
   }
-  console.log('White start, gradual color spread and final gradient verified in all moods.')
+  console.log('White start, moving mesh, staggered colors and final gradient verified in all moods.')
 }
 function checkWorklet(){
   const source=script.slice(script.indexOf('const definitions='),script.indexOf('const path=URL.createObjectURL'))

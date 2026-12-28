@@ -1013,12 +1013,20 @@ function createMesh(canvas,initialMood=0){
     }
     return warp
   }
-  // Stagger the seven colors and let each spread outward from its moving control point.
+  // The mesh moves from the first frame. Only its seven colors start white.
   const starts=[.08,.32,.17,0,.23,.12,.29]
+  const fadeDuration=1-Math.max(...starts)
+  function tintPoints(progress){
+    for(let i=0;i<starts.length;i++){
+      const tint=smoothStep((progress-starts[i])/fadeDuration)
+      for(let k=i*3;k<i*3+3;k++)colors[k]=255+(colors[k]-255)*tint
+    }
+  }
   return function render(phase,accent,index,blend,progress=1){
     const {ax,ay,bx,by,turnA,turnB,scaleX,scaleY}=updateMesh(phase,accent,index,blend)
+    if(progress<1)tintPoints(progress)
     // Lift highlights at the edges without brightening the text and header.
-    const edgeLight=.39+.06*Math.sin(phase*.83)
+    const edgeLight=(.39+.06*Math.sin(phase*.83))*smoothStep(progress)
     let offset=0
     for(let j=0;j<height;j++){
       const y=j/height,dy=y-ay,ey=y-by
@@ -1029,27 +1037,20 @@ function createMesh(canvas,initialMood=0){
         const left=turnA/(.031+dx*dx+dy*dy),right=turnB/(.035+ex*ex+ey*ey)
         const u=.5+(x-.5)*scaleX+shiftX[j]-(dy+dx*.27)*left+ey*right
         const v=sampleY+shiftY[i]+dx*left-(ex+ey*.38)*right
-        let r=0,g=0,b=0,total=0,white=0
+        let r=0,g=0,b=0,total=0
         for(let k=0;k<points.length;k+=3){
           const px=u-points[k],py=v-points[k+1]
           const distance=.05+(px*px+py*py)*points[k+2]
           const weight=1/(distance*distance*distance)
+          r+=colors[k]*weight
+          g+=colors[k+1]*weight
+          b+=colors[k+2]*weight
           total+=weight
-          let pigment=weight
-          if(progress<1){
-            const delay=starts[k/3]+.18*(1-.05/distance)
-            pigment*=smoothStep((progress-delay)*2)
-            white+=weight-pigment
-          }
-          r+=colors[k]*pigment
-          g+=colors[k+1]*pigment
-          b+=colors[k+2]*pigment
         }
         const glow=light*smoothStep(((x-.5)**2+(y-.5)**2-.115)*6.5)
-        const base=255*white/total
-        pixels[offset++]=base+r/total*(1+glow)
-        pixels[offset++]=base+g/total*(1+glow*1.65)
-        pixels[offset++]=base+b/total*(1+glow*.6)
+        pixels[offset++]=r/total*(1+glow)
+        pixels[offset++]=g/total*(1+glow*1.65)
+        pixels[offset++]=b/total*(1+glow*.6)
         offset++
       }
     }
@@ -1595,7 +1596,7 @@ document.addEventListener('keydown',e=>{
 
 function animate(){
   const canvas=$('mesh'),draw=createMesh(canvas,state.mood)
-  const introSeconds=2
+  const introSeconds=1.6
   let last=0,id=0,progress=0
   function audioPosition(now){
     if(!ctx)return 0
