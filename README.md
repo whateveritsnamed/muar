@@ -4,7 +4,7 @@ muar generates instrumental music in your browser. Choose a [mood](#moods), comb
 
 Open a local copy of [index.html](index.html) in a browser. The file includes the HTML, CSS, JavaScript, audio samples and fonts. Playback works offline without a build step or a local server. The interface uses English and a dark theme on every device.
 
-The mesh starts moving immediately. Its seven points start white and gradually take on the colors of your mood, each at a slightly different time. The logo, menu and player then fade in together. With reduced motion enabled, the page shows the controls and a still gradient immediately.
+The mesh starts moving on a white background. A soft wave of color deepens into the palette of your chosen mood. As it settles, the logo and menu fade in and the mood, genre and Play button rise gently into place. With reduced motion enabled, the page shows the controls and a still gradient immediately.
 
 ## Moods
 

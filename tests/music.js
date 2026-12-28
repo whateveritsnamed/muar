@@ -205,6 +205,10 @@ function meshRenderer(mood){
     return frame
   }
 }
+function chroma(frame,k){
+  const r=frame[k],g=frame[k+1],b=frame[k+2]
+  return Math.max(r,g,b)-Math.min(r,g,b)
+}
 function checkMeshIntro(){
   for(let i=0;i<moods.length;i++){
     const render=meshRenderer(i)
@@ -213,17 +217,21 @@ function checkMeshIntro(){
     assert.ok(!partial.equals(render(.08,0,.45)),moods[i].name)
     // At a fixed phase a uniform fade would expose each pixel in the same proportion.
     const coverage=[]
+    let midChroma=0,fullChroma=0
     for(let k=0;k<full.length;k+=4){
       const start=765-partial[k]-partial[k+1]-partial[k+2]
       const end=765-full[k]-full[k+1]-full[k+2]
       if(end>0)coverage.push(start/end)
+      midChroma+=chroma(partial,k)
+      fullChroma+=chroma(full,k)
     }
     assert.ok(Math.max(...coverage)-Math.min(...coverage)>.4,moods[i].name)
-    // The last color keeps changing until the end, within one 8-bit rounding step.
+    // The highlights carry most of the color before the background turns dark.
+    assert.ok(midChroma>fullChroma*.75,moods[i].name)
     assert.ok(render(0,0,.999).every((value,k)=>Math.abs(value-full[k])<=1))
     assert.ok(render(0,0,1).equals(full))
   }
-  console.log('White start, moving mesh, staggered colors and final gradient verified in all moods.')
+  console.log('White start, moving highlights, color depth and final gradient verified in all moods.')
 }
 function checkWorklet(){
   const source=script.slice(script.indexOf('const definitions='),script.indexOf('const path=URL.createObjectURL'))
