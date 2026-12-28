@@ -617,17 +617,66 @@ function createMesh(canvas){
   const {width,height}=canvas
   const image=context.createImageData(width,height),pixels=image.data
   pixels.fill(255)
-  // Color stops follow the order of the mood presets.
-  const palettes=[
-    '7e2406 976503 783413 ca3d00 ac5c00 a04b12 350c06',
-    '037346 123923 477916 006958 061d19 135434 25763c',
-    '06266c 007686 193adb 031c4c 0066c4 051430 0f42bf',
-    '850417 d42400 75061d d61131 c8000d bc0954 350310',
-    '10092c 8c20a4 362193 210548 6120c6 150e51 431376'
-  ].map(hex=>hex.match(/[0-9a-f]{2}/g).map(byte=>parseInt(byte,16)))
-  const colors=new Float32Array(palettes[0])
+  // Motion, speed and palette follow the order of the mood presets.
+  const patterns=[
+    [focus,1.12,'7e2406 976503 783413 ca3d00 ac5c00 a04b12 350c06'],
+    [relax,1,'037346 123923 477916 006958 061d19 135434 25763c'],
+    [flow,.65,'06266c 007686 193adb 031c4c 0066c4 051430 0f42bf'],
+    [energy,1.22,'850417 d42400 75061d d61131 c8000d bc0954 350310'],
+    [night,.65,'10092c 8c20a4 362193 210548 6120c6 150e51 431376']
+  ].map(([move,speed,hex],i)=>{
+    const palette=hex.match(/[0-9a-f]{2}/g).map(byte=>parseInt(byte,16))
+    const weight=i===0?1:0
+    return {move,speed,palette,weight,fade:weight}
+  })
+  const colors=new Float32Array(patterns[0].palette.length)
+  const points=new Float32Array(colors.length)
+  const shiftX=new Float32Array(height),shiftY=new Float32Array(width)
+  let share=0
+  function point(i,x,y,falloff=1){
+    points[i*3]+=x*share
+    points[i*3+1]+=y*share
+    points[i*3+2]+=falloff*share
+  }
+  function focus(t,accent,warp){
+    const breath=Math.sin(t*1.65),tilt=.52*Math.sin(t*.82)
+    for(let i=0;i<6;i++){
+      const angle=i*Math.PI/3+tilt
+      const radius=.43+.11*breath+.085*Math.sin(t*1.1+i*2)+accent*.035
+      point(i,.5+radius*Math.cos(angle),.5+radius*Math.sin(angle),1+.25*Math.cos(t+i))
+    }
+    point(6,.5,.5,1.22-.38*breath-.1*accent)
+    warp.turnA+=share*.064*Math.sin(t*1.2+.65)
+  }
+  function relax(t,accent,warp){
+    const tide=.08*Math.sin(t*1.2),drift=.08*Math.cos(t*.83)
+    point(0,.2+drift,.12+tide)
+    point(1,.22-drift,.41+tide)
+    point(2,.52+drift,.16+tide,1.12)
+    point(3,.84+drift,.17+tide)
+    point(4,.68-drift,.43+tide,.85)
+    point(5,.62+drift,.75-tide,.69)
+    point(6,.26-drift,.84-tide)
+    warp.scaleX-=share*.45
+    for(let i=0;i<width;i++){
+      const x=i/width
+      shiftY[i]=share*((.145+.025*accent)*Math.sin(6*x-1.6*t)+.045*Math.cos(10*x-2.1*t))
+    }
+  }
+  function flow(t,accent,warp){
+    const sweep=.12*Math.sin(t*1.3)
+    for(let i=0;i<7;i++){
+      const angle=t*1.7+i*2.4
+      point(i,(i-1)*.25+sweep+.045*Math.sin(angle),.5+.1*Math.cos(angle),1+.3*Math.sin(angle))
+    }
+    warp.scaleY-=share*.45
+    for(let j=0;j<height;j++){
+      const y=j/height
+      shiftX[j]=share*(1.04*(y-.5)+(.14+.035*accent)*Math.sin(y*5+t*2.2)+.055*Math.cos(y*9+t*2.8))
+    }
+  }
   // Center, horizontal and vertical travel, signed speed and initial angle.
-  const paths=[
+  const orbits=[
     [.12,.16,.22,.21,.76,2.4],
     [.48,.15,.33,.31,-.91,5.6],
     [.86,.22,.24,.31,.64,.2],
@@ -636,39 +685,63 @@ function createMesh(canvas){
     [.19,.67,.31,.33,-.67,2.9],
     [.50,.49,.22,.21,.56,2.1]
   ]
-  const points=new Float32Array(paths.length*3)
-  function updateColors(index,blend){
-    const target=palettes[index]
-    for(let i=0;i<colors.length;i++)colors[i]+=(target[i]-colors[i])*blend
-  }
-  function movePoints(phase,accent){
-    for(let i=0;i<paths.length;i++){
-      const [x,y,rx,ry,speed,start]=paths[i],angle=phase*speed+start
-      const orbit=phase*(i%2 ? .32 : -.27),cos=Math.cos(orbit),sin=Math.sin(orbit)
-      const u=x-.5+rx*Math.cos(angle),v=y-.5+ry*Math.sin(angle+Math.sin(phase*.37+i)*.7)
-      points[i*3]=.5+u*cos-v*sin
-      points[i*3+1]=.5+u*sin+v*cos
-      points[i*3+2]=1+.42*Math.sin(angle*1.3)+accent*.16*Math.cos(i*2+phase)
+  function energy(t,accent,warp){
+    for(let i=0;i<orbits.length;i++){
+      const [x,y,rx,ry,speed,start]=orbits[i],angle=t*speed+start
+      const orbit=t*(i%2 ? .32 : -.27),cos=Math.cos(orbit),sin=Math.sin(orbit)
+      const u=x-.5+rx*Math.cos(angle),v=y-.5+ry*Math.sin(angle+Math.sin(t*.37+i)*.7)
+      point(i,.5+u*cos-v*sin,.5+u*sin+v*cos,1+.42*Math.sin(angle*1.3)+accent*.22*Math.cos(i*2+t))
     }
+    warp.ax+=share*(-.11+.28*Math.sin(t*.61))
+    warp.ay+=share*(-.02+.31*Math.cos(t*.73))
+    warp.bx=.62+.29*Math.cos(t*.53)
+    warp.by=.51+.29*Math.sin(t*.87)
+    warp.turnA+=share*(.1+.051*Math.sin(t*1.2+.22)+accent*.023)
+    warp.turnB=share*(.1+.043*Math.cos(t*.94+1.4)+accent*.018)
+  }
+  function night(t,accent,warp){
+    point(0,.5,.5,.8)
+    for(let i=1;i<7;i++){
+      const angle=i*Math.PI/3-t*(.34+.055*i)
+      const radius=.42+.11*Math.cos(i*2+t*.66)+.025*accent
+      point(i,.5+radius*Math.cos(angle),.5+radius*Math.sin(angle),1+.32*Math.sin(i+t*.8))
+    }
+    warp.turnA+=share*(.12+.022*Math.sin(t*.73))
+  }
+  function updateMesh(phase,accent,index,blend){
+    // Blend moving paths before rasterizing so even interrupted transitions use one canvas pass.
+    points.fill(0)
+    colors.fill(0)
+    shiftX.fill(0)
+    shiftY.fill(0)
+    const warp={ax:.5,ay:.5,bx:.5,by:.5,turnA:0,turnB:0,scaleX:1,scaleY:1}
+    for(let i=0;i<patterns.length;i++){
+      const pattern=patterns[i],target=i===index?1:0
+      // Ease into a new path without jumping to full speed on the first frame.
+      pattern.fade+=(target-pattern.fade)*blend
+      pattern.weight+=(pattern.fade-pattern.weight)*blend
+      if(Math.abs(target-pattern.weight)<.00001)pattern.fade=pattern.weight=target
+      share=pattern.weight
+      if(!share)continue
+      for(let k=0;k<colors.length;k++)colors[k]+=pattern.palette[k]*share
+      pattern.move(phase*pattern.speed,accent,warp)
+    }
+    return warp
   }
   return function render(phase,accent,index,blend){
-    updateColors(index,blend)
-    movePoints(phase,accent)
-    const ax=.39+.28*Math.sin(phase*.61),ay=.48+.31*Math.cos(phase*.73)
-    const bx=.62+.29*Math.cos(phase*.53),by=.51+.29*Math.sin(phase*.87)
-    const turnA=.1+.051*Math.sin(phase*1.2+.22)+accent*.013
-    const turnB=.1+.043*Math.cos(phase*.94+1.4)+accent*.009
+    const {ax,ay,bx,by,turnA,turnB,scaleX,scaleY}=updateMesh(phase,accent,index,blend)
     // Lift highlights at the edges without brightening the text and header.
     const edgeLight=.39+.06*Math.sin(phase*.83)
     let offset=0
     for(let j=0;j<height;j++){
       const y=j/height,dy=y-ay,ey=y-by
+      const sampleY=.5+(y-.5)*scaleY
       const light=edgeLight*smoothStep((y-.18)*5)
       for(let i=0;i<width;i++){
         const x=i/width,dx=x-ax,ex=x-bx
-        // Bend the mesh around two moving centers in opposite directions.
         const left=turnA/(.031+dx*dx+dy*dy),right=turnB/(.035+ex*ex+ey*ey)
-        const u=x-(dy+dx*.27)*left+ey*right,v=y+dx*left-(ex+ey*.38)*right
+        const u=.5+(x-.5)*scaleX+shiftX[j]-(dy+dx*.27)*left+ey*right
+        const v=sampleY+shiftY[i]+dx*left-(ex+ey*.38)*right
         let r=0,g=0,b=0,total=0
         for(let k=0;k<points.length;k+=3){
           const px=u-points[k],py=v-points[k+1]
@@ -1069,7 +1142,7 @@ function animate(){
       const dt=last?Math.min(.1,(now-last)/1000):0
       last=now
       const {phase,accent}=motion.update(frozen?0:dt,audioPosition(now),playing&&!frozen,state.bpm)
-      const blend=frozen?1:1-Math.exp(-dt*3.3)
+      const blend=frozen?1:1-Math.exp(-dt*5.4)
       draw(phase,frozen?0:accent,state.mood,blend)
     }
     if(!frozen)id=requestAnimationFrame(frame)
