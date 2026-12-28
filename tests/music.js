@@ -1,0 +1,170 @@
+// Run with node tests/music.js. No browser, audio device or installed packages required.
+const assert=require('node:assert/strict')
+const fs=require('node:fs')
+const path=require('node:path')
+const vm=require('node:vm')
+const page=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8')
+const script=page.match(/<script>([\s\S]*?)<\/script>/)[1]
+new vm.Script(script)
+const core=script.slice(0,script.indexOf('const $=id=>'))
+const presets=script.slice(script.indexOf('const layers='),script.indexOf('const presets='))
+const api='Muar,BANK,unpack,buildInstruments,genres,moods,influences,evolution,newPreset,toggleSelection,createMesh,createMotion'
+const {Muar,BANK,unpack,buildInstruments,genres,moods,influences,evolution,newPreset,toggleSelection,createMesh,createMotion}=vm.runInThisContext(
+  '(function(){'+core+presets+';return {'+api+'}})()'
+)
+const bank=buildInstruments(unpack(BANK))
+function config(mood,genre,influence=0,speed=2){
+  return {...newPreset(mood,[].concat(genre)),influence:[].concat(influence),evolution:speed,seed:42}
+}
+function checkStep(p){
+  p.voices.length=0
+  p.step()
+  for(const v of p.voices){
+    assert.ok(v.ratio>0&&Number.isFinite(v.ratio)&&v.buf.L.length>0)
+    assert.ok(Number.isFinite(v.l+v.r+v.release+v.age+v.k))
+  }
+}
+function checkCombinations(){
+  const grooves=new Set()
+  for(let m=0;m<moods.length;m++)for(let g=0;g<genres.length;g++)for(let f=0;f<influences.length;f++){
+    const s=config(m,g,f),p=new Muar(48000,bank,s)
+    assert.ok(s.bpm>=60&&s.bpm<=180)
+    assert.equal(s.levels[0]===0,!!genres[g].quiet)
+    const parts=new Set(),bassSteps=[]
+    let featured=false
+    const render=new Float32Array(4096)
+    const right=new Float32Array(render.length)
+    p.render(render,right)
+    for(const channel of [render,right])assert.ok(channel.every(Number.isFinite)&&channel.some(v=>Math.abs(v)>.0001))
+    for(let i=1;i<=128;i++){
+      for(const v of p.voices){
+        parts.add(v.kind)
+        if(i<=16&&v.kind===1)bassSteps.push(i-1)
+        if(f&&v.buf===bank[influences[f].voice])featured=true
+      }
+      checkStep(p)
+    }
+    for(const kind of [0,1,2,3])assert.ok(parts.has(kind))
+    if(f)assert.ok(featured,influences[f].name+' missing from '+genres[g].name)
+    assert.deepEqual(bassSteps,genres[g].low)
+    grooves.add(bassSteps.join(','))
+  }
+  assert.equal(moods.length*genres.length*influences.length,550)
+  assert.equal(grooves.size,genres.length)
+  console.log('All 550 combinations produce stereo audio and valid events.')
+}
+function checkBlends(){
+  assert.deepEqual(toggleSelection('genre',[5],5),[5])
+  assert.deepEqual(toggleSelection('genre',[5],1),[1,5])
+  assert.deepEqual(toggleSelection('genre',[1,5],1),[5])
+  assert.deepEqual(toggleSelection('influence',[0],3),[3])
+  assert.deepEqual(toggleSelection('influence',[3],3),[0])
+  assert.deepEqual(toggleSelection('influence',[2,3],0),[0])
+  const allStyles=genres.map((_,i)=>i),allColors=influences.map((_,i)=>i).slice(1)
+  for(const [styles,colors] of [[[3,5,7],[1,2,5]],[[6,8],[6,9]],[allStyles,allColors]]){
+    const s=config(2,styles,colors),p=new Muar(44100,bank,s)
+    assert.equal(s.levels[0]===0,styles.every(i=>genres[i].quiet))
+    const usedStyles=new Set(),usedColors=new Set(),heard=new Set()
+    for(let i=0;i<128*4;i++){
+      checkStep(p)
+      const {kit,low,backing,lead,melodyColor,chordColor,drumColor}=p.score
+      for(const style of [kit,low,backing,lead])usedStyles.add(genres.indexOf(style))
+      for(const color of [melodyColor,chordColor,drumColor])usedColors.add(influences.indexOf(color))
+      for(const v of p.voices)if(v.kind===3)heard.add(v.buf)
+    }
+    assert.deepEqual(usedStyles,new Set(styles))
+    assert.deepEqual(usedColors,new Set(colors))
+    for(const i of colors)assert.ok(heard.has(bank[influences[i].voice]),influences[i].name)
+    const mix=new Muar(44100,bank,s)
+    const l=new Float32Array(4096),r=l.slice()
+    for(let i=0;i<200;i++){
+      mix.render(l,r)
+      assert.ok(l.every(v=>Math.abs(v)<=1)&&r.every(v=>Math.abs(v)<=1))
+    }
+  }
+  console.log('Multi-select rules, combined instrument roles and stereo levels verified.')
+}
+function checkEvolution(){
+  for(let g=0;g<genres.length;g++)for(let speed=0;speed<evolution.length;speed++){
+    const p=new Muar(44100,bank,config(g%5,g,g%influences.length,speed))
+    const song=p.score,duration=evolution[speed].seconds
+    const history=[]
+    let last=-1,previousBeat=-1
+    const end=duration?6*duration+90:660
+    for(let step=0;step<end*p.bpm/15;step++){
+      const section=song.section
+      checkStep(p)
+      if(!step||section!==song.section){
+        assert.equal(step%128,0)
+        if(step){
+          assert.ok(duration>0)
+          assert.ok(Math.abs((step-last)*15/p.bpm-duration)<=960/p.bpm+.01)
+          assert.notEqual(song.beat,previousBeat)
+        }
+        assert.ok(!history.includes(song.contour.join(',')))
+        history.unshift(song.contour.join(','))
+        history.length=Math.min(4,history.length)
+        previousBeat=song.beat
+        last=step
+      }
+    }
+    if(!duration)assert.equal(song.section+song.part+song.version,0)
+    else assert.ok(song.section>=5&&song.form>0)
+  }
+  console.log('Phrase boundaries, evolution timing, motif memory and Off verified in all genres.')
+}
+function checkUpdates(){
+  const p=new Muar(48000,bank,config(0,1))
+  checkStep(p)
+  const score=p.score
+  p.update({...p.s,bpm:140,evolution:1})
+  assert.equal(p.score,score)
+  p.update(config(1,2))
+  p.update(config(2,3,4))
+  while(p.tick%4)checkStep(p)
+  assert.equal(p.s.mood,0)
+  checkStep(p)
+  assert.equal(p.s.mood,2)
+  assert.equal(p.score.kit,genres[3])
+  assert.equal(p.score.melodyColor,influences[4])
+  p.update(config(2,[3,7],[1,4]))
+  while(p.tick%4)checkStep(p)
+  checkStep(p)
+  assert.deepEqual(p.score.styles,[genres[3],genres[7]])
+  assert.deepEqual(p.score.colors,[influences[1],influences[4]])
+  p.update({...config(4,6),paused:true})
+  assert.equal(p.tick,0)
+  assert.equal(p.target[0]+p.target[4],0)
+  assert.equal(p.bpm,p.s.bpm)
+}
+function checkWorklet(){
+  const source=script.slice(script.indexOf('const definitions='),script.indexOf('const path=URL.createObjectURL'))
+  const code=vm.runInThisContext('(function(){'+core+source+';return src})()')
+  let Source
+  class Processor{constructor(){this.port={postMessage:()=>{}}}}
+  vm.runInNewContext(code,{AudioWorkletProcessor:Processor,sampleRate:48000,currentTime:0,registerProcessor:(name,C)=>{Source=C}})
+  const worklet=new Source({processorOptions:{bank,state:config(1,5,4)}})
+  const left=new Float32Array(128),right=new Float32Array(128)
+  const meter=createMotion()
+  worklet.port.postMessage=data=>meter.push(data)
+  for(let i=0;i<800;i++){
+    if(i===200)worklet.port.onmessage({data:config(3,7,5)})
+    assert.equal(worklet.process([],[[left,right]]),true)
+    assert.ok(left.every(Number.isFinite)&&right.every(Number.isFinite))
+  }
+  assert.deepEqual(worklet.player.s.genre,[7])
+  const {phase,accent}=meter.update(.033,3,true,120)
+  assert.ok(accent>0&&phase>0)
+  let frame
+  const mesh=createMesh({width:64,height:64,getContext:()=>({createImageData:()=>({data:new Uint8ClampedArray(64*64*4)}),putImageData:im=>frame=Buffer.from(im.data)})})
+  mesh(phase,accent,0,1)
+  const first=frame
+  mesh(phase+.3,accent,0,1)
+  assert.ok(!first.equals(frame))
+  console.log('State updates, worklet processor, audio meter and mesh verified.')
+}
+checkCombinations()
+checkBlends()
+checkEvolution()
+checkUpdates()
+checkWorklet()
