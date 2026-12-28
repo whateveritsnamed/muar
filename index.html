@@ -96,6 +96,7 @@ h1{font-size:clamp(2rem,min(5.5vw,10svh),6.6rem);letter-spacing:-.066em;font-wei
 #settings{position:relative;display:flex}
 #menu{
   --mood-radius:21px;--menu-padding:24px;--row-height:clamp(44px,6.65vh,56px);
+  display:flex;flex-direction:column;
   overscroll-behavior:contain;overflow:auto;scrollbar-width:thin;pointer-events:auto;
   position:absolute;right:0;top:calc(100% + 15px);width:min(360px,calc(100vw - var(--side)*2));
   padding:var(--menu-padding);border-radius:calc(var(--mood-radius) + var(--menu-padding) + var(--edge-width));
@@ -103,18 +104,24 @@ h1{font-size:clamp(2rem,min(5.5vw,10svh),6.6rem);letter-spacing:-.066em;font-wei
 }
 #menu[data-open=false]{pointer-events:none}
 #menu .item{--lag:calc(var(--order,0)*35ms)}
-#selectors{display:grid;gap:10px}
-#selectors .selector{width:100%;min-height:42px;--press:.98;border-radius:var(--mood-radius)}
+#selectors{display:grid;flex:none;gap:10px}
+#selectors .selector{width:100%;min-height:42px;--press:1;border-radius:var(--mood-radius)}
 .value{display:flex;align-items:center;justify-content:center;gap:7px;min-width:122px;height:calc(2 * var(--mood-radius));padding:0 12px;background:var(--tint);border-radius:var(--mood-radius);font-size:.9rem;font-weight:700}
 .value svg{width:16px;height:16px;stroke-width:2.2;transition:transform .4s var(--out)}
 .selector[aria-expanded=true] svg{transform:rotate(180deg)}
-#menuBody{display:grid;border-top:1px solid var(--line);margin-top:18px;padding-top:12px}
-#mixer,#options{grid-area:1/1}
-#mixer{transition:opacity .22s,transform .32s var(--out)}
+#menuBody{
+  --gap:12px;display:grid;grid-template-rows:minmax(0,1fr);
+  border-top:1px solid var(--line);margin-top:18px;padding-top:var(--gap);
+  /* Reserve the same space for the six rows of options and the mixer. */
+  height:calc(1px + var(--gap) + max(6 * 44px + 5 * 6px,44px + 5 * var(--row-height)));
+  min-height:120px;
+}
+#mixer,#options{grid-area:1/1;overflow:auto;scrollbar-width:thin;margin:-6px -14px;padding:6px 14px}
+#mixer{display:grid;grid-template-rows:44px repeat(5,1fr);transition:opacity .22s,transform .32s var(--out)}
 #mixer[inert]{opacity:0;transform:translateY(6px)}
-#options{display:grid;grid-auto-rows:1fr;gap:6px;transform-origin:top center}
+#options{display:grid;position:relative;grid-auto-rows:1fr;gap:6px;transform-origin:top center}
 #options.pairs{grid-template-columns:repeat(2,minmax(0,1fr))}
-.choice{--press:.98;min-height:44px;padding:0 16px;border-radius:var(--mood-radius);justify-content:flex-start;font-size:1.04rem;letter-spacing:-.02em;font-weight:550}
+.choice{--press:1;min-height:44px;padding:0 16px;border-radius:var(--mood-radius);justify-content:flex-start;font-size:1.04rem;letter-spacing:-.02em;font-weight:550}
 .pairs .choice{padding:0 12px;font-size:.92rem}
 .choice[aria-pressed=true]{background:var(--fg);color:var(--inv)}
 .choice[aria-pressed=true]:after{content:'';width:12px;height:6px;flex-shrink:0;border:solid currentColor;border-width:0 0 2px 2px;transform:translateY(-2px) rotate(-45deg);margin-left:auto}
@@ -166,7 +173,7 @@ h2{font-size:1.36rem;font-weight:700;line-height:1.3;letter-spacing:-.04em}
   .mix-row{font-size:.92rem}
   #menu{--menu-padding:15px;--row-height:44px}
   .stepper button{width:38px}
-  #menuBody{padding-top:7px;margin-top:12px}
+  #menuBody{--gap:7px;margin-top:12px}
 }
 @media(max-height:560px) and (orientation:landscape){
   :root{--top:max(6px,env(safe-area-inset-top))}
@@ -174,6 +181,11 @@ h2{font-size:1.36rem;font-weight:700;line-height:1.3;letter-spacing:-.04em}
   #play{--size:clamp(50px,18svh,82px);margin-top:5svh}
   #genre{font-size:.94rem;margin-top:2px}
   #menu{top:calc(100% + 6px);max-height:calc(100dvh - var(--top) - 70px - env(safe-area-inset-bottom))}
+}
+@media(max-height:465px) and (min-width:530px){
+  #menu{width:min(532px,calc(100vw - var(--side)*2))}
+  #selectors{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:20px}
+  #menuBody{min-height:96px}
 }
 @media(prefers-reduced-motion:reduce){
  *,*:before,*:after{animation:none!important;transition:none!important}
@@ -1328,7 +1340,7 @@ function refresh(){
   for(const {key,label,values,button} of selectors){
     const names=selectedIds(key).map(i=>values[i].name)
     const compact=names[0]+(names.length>1?' +'+(names.length-1):'')
-    swap(key+'NameValue',compact,4)
+    swap(key+'NameValue',compact,0)
     button.setAttribute('aria-label',label+' — '+names.join(', '))
     if(key==='genre'||key==='influence'&&state.influence[0]!==0){
       subtitle.push(names.length>2?compact:names.join(' + '))
@@ -1350,11 +1362,7 @@ function closeOptions(restoreFocus=false){
   const {button}=openSelector
   openSelector=null
   button.setAttribute('aria-expanded','false')
-  if(restoreFocus){
-    $('menu').scrollTop=0
-    button.focus({preventScroll:true})
-    button.scrollIntoView({block:'nearest'})
-  }
+  if(restoreFocus)button.focus({preventScroll:true})
   dismiss($('options'))
   $('mixer').inert=false
 }
@@ -1384,10 +1392,9 @@ function toggleOptions(selector){
   })
   $('mixer').inert=true
   reveal(list)
-  const menu=$('menu'),selected=list.children[selectedIds(key)[0]]
-  menu.scrollTop=Math.min(menu.scrollHeight-menu.clientHeight,list.offsetTop-12)
+  const selected=list.children[selectedIds(key)[0]]
+  list.scrollTop=Math.max(0,selected.offsetTop+selected.offsetHeight+6-list.clientHeight)
   selected.focus({preventScroll:true})
-  selected.scrollIntoView({block:'nearest'})
 }
 selectors.forEach((selector,i)=>{
   const {label,key}=selector
@@ -1423,7 +1430,7 @@ $('menuButton').onclick=()=>{
   if(isOpen('menu'))return closeMenu()
   $('menuButton').setAttribute('aria-expanded','true')
   reveal($('menu'))
-  $('menu').scrollTop=0
+  $('menu').scrollTop=$('mixer').scrollTop=0
   menuLabel()
 }
 function outsideMenu(e){
