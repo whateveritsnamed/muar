@@ -8,13 +8,13 @@ Open a local copy of [index.html](index.html) in a browser. The file includes th
 
 The player opens on **Focus** and waits for you to press **Play**. Open the menu in the top right corner and select **Mood** to see all five moods. A checkmark shows the current selection. Choose a mood to return to its mixer.
 
-| Mood | Genre | Default BPM |
-| --- | --- | --- |
-| Focus | Deep House | 118 |
-| Relax | Organic House | 104 |
-| Flow | House | 124 |
-| Energy | Melodic Techno | 128 |
-| Night | Dub Techno | 112 |
+| Mood | Genre | Default BPM | Main color |
+| --- | --- | --- | --- |
+| Focus | Deep House | 118 | Amber |
+| Relax | Organic House | 104 | Emerald green |
+| Flow | House | 124 | Azure blue |
+| Energy | Melodic Techno | 128 | Scarlet |
+| Night | Dub Techno | 112 | Deep violet |
 
 ## Controls
 
@@ -41,7 +41,7 @@ The script in [index.html](index.html) contains the sample bank, moods, audio en
 
 On the first press of **Play**, `unpack` decodes the 19 samples in `BANK`. The `Muar` class sequences them in eight-bar phrases and mixes six parts in stereo. `initialize` connects the engine to Web Audio through an `AudioWorkletNode`. If the worklet cannot start, it calls `createScriptProcessor` instead.
 
-`createMesh` blends seven moving colors into a single full-screen gradient with Canvas 2D. Each mood has its own warm palette. The colors swirl around two points that move and change strength independently. The gradient drifts while the player is paused. During playback, `createMotion` uses the tempo and the output levels of the six parts to adjust the speed and spread of the colors. The background stops moving when the page is hidden or the system requests reduced motion.
+`createMesh` blends seven moving colors into a single full-screen gradient with Canvas 2D. When you change moods, the colors fade into the new palette. The colors swirl around two points that move and change strength independently. The gradient drifts while the player is paused. During playback, `createMotion` uses the tempo and the output levels of the six parts to adjust the speed and spread of the colors. The background stops moving when the page is hidden or the system requests reduced motion.
 
 Keep the SIL Open Font License with the embedded Manrope fonts.
 

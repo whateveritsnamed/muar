@@ -606,11 +606,11 @@ function createMesh(canvas){
   pixels.fill(255)
   // Color stops follow the order of the mood presets.
   const palettes=[
-    '43071a aa5600 8f1500 d81920 cb4200 b30937 280610',
-    '73162e 481613 b74e10 86262b 291115 9f4133 9c5b07',
-    'b33117 531010 c54100 380e14 a95b03 ad132c 820922',
-    '93000a cf3b00 6a0110 d30b15 440400 b0051b bc4d00',
-    '1a040f 8d090f 9b390b 521120 b71c1c 40061c 18080b'
+    '7e2406 976503 783413 ca3d00 ac5c00 a04b12 350c06',
+    '037346 123923 477916 006958 061d19 135434 25763c',
+    '06266c 007686 193adb 031c4c 0066c4 051430 0f42bf',
+    '850417 d42400 75061d d61131 c8000d bc0954 350310',
+    '10092c 8c20a4 362193 210548 6120c6 150e51 431376'
   ].map(hex=>hex.match(/[0-9a-f]{2}/g).map(byte=>parseInt(byte,16)))
   const colors=new Float32Array(palettes[0])
   // Center, horizontal and vertical travel, signed speed and initial angle.
@@ -645,7 +645,7 @@ function createMesh(canvas){
     const bx=.62+.29*Math.cos(phase*.53),by=.51+.29*Math.sin(phase*.87)
     const turnA=.1+.051*Math.sin(phase*1.2+.22)+accent*.013
     const turnB=.1+.043*Math.cos(phase*.94+1.4)+accent*.009
-    // Lift warm highlights at the edges without brightening the text and header.
+    // Lift highlights at the edges without brightening the text and header.
     const edgeLight=.39+.06*Math.sin(phase*.83)
     let offset=0
     for(let j=0;j<height;j++){
