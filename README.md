@@ -6,7 +6,7 @@ Open a local copy of [index.html](index.html) in a browser. The file includes th
 
 ## Moods
 
-The player opens on **Focus** with **House**, **Neutral** and **Normal** selected. Open the menu in the top right corner and choose **Mood**. Exactly one mood is active at a time. It sets the tonal center, density of the arrangement, room sound and background.
+On your first visit, the player opens on **Focus** with **House**, **Neutral** and **Normal** selected. Open the menu in the top right corner and choose **Mood**. Exactly one mood is active at a time. It sets the tonal center, density of the arrangement, room sound and background.
 
 | Mood | House BPM | Main color | Motion |
 | --- | --- | --- | --- |
@@ -45,7 +45,9 @@ With **Normal**, small rhythmic and melodic variations appear every eight bars. 
 - **Bass**, **Chords**, **Melody** and **Drums** each have five levels and an **Off** setting. **Drums** controls the kit and extra percussion together. It starts off for Classical, Ambient and their combination.
 - **Reset settings** restores the default tempo and levels for the current mood and genre selection.
 
-Each combination of mood and genres keeps its own tempo and mix until you reload the page.
+muar saves your mood, genres, influences and evolution speed in the browser’s `localStorage`. Each combination of mood and genres keeps its own tempo and mixer levels. **Reset settings** clears the saved mix for that combination only.
+
+When you return, the player restores your settings and waits for you to press **Play**. If the browser blocks storage, your changes still work for the current page session.
 
 | Key | Action |
 | --- | --- |
@@ -69,8 +71,8 @@ Keep the SIL Open Font License with the embedded Manrope fonts.
 
 ## Verification
 
-Run `node tests/music.js` to check the audio engine, combinations, transitions, evolution timing and mesh response without a browser or external packages.
+Run `node tests/music.js` to check the audio engine, combinations, transitions, saved settings, evolution timing and mesh response without a browser or external packages.
 
-Open [index.html](index.html) and play **Focus**. Set the tempo to 120 BPM and turn **Bass** off. Add **Jazz** to **House** and select two influences. Switch to **Night** and back to **Focus**. Check that the genres and influences stay selected and only one mood is checked.
+Open [index.html](index.html) and play **Focus** with only **House** selected. Set the tempo to 120 BPM and turn **Bass** off. Add **Jazz**, select two influences and set **Evolution** to **Fast**. Switch to **Night** and reload. Check that playback is paused and all four selections are restored.
 
-Remove **Jazz**. Check that the tempo returns to 120 BPM and the bass is off. Press **Reset settings** to restore 118 BPM and bass level 4. Reload to return to the initial selection with playback paused.
+Switch back to **Focus** and remove **Jazz**. Check that the tempo returns to 120 BPM and the bass is off. Press **Reset settings** and reload. Check that the player keeps 118 BPM and bass level 4 while retaining the two influences and **Fast**.

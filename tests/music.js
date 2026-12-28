@@ -137,6 +137,62 @@ function checkUpdates(){
   assert.equal(p.target[0]+p.target[4],0)
   assert.equal(p.bpm,p.s.bpm)
 }
+function checkSettings(){
+  const data=new Map()
+  const storage={
+    getItem:key=>data.get(key)??null,
+    setItem:(key,value)=>data.set(key,value),
+    removeItem:key=>data.delete(key)
+  }
+  const source=script.slice(script.indexOf('const layers='),script.indexOf('let playing='))
+  const start=vm.compileFunction(source+';return {state,preset,setStep,saveMix,saveSelection,isDefaultMix}',
+    ['localStorage','moods','genres','influences','evolution'])
+  const load=(store=storage)=>start(store,moods,genres,influences,evolution)
+  const first=load()
+  assert.equal(first.state.bpm,118)
+  assert.equal(data.size,0)
+  first.state.bpm=120
+  first.setStep(first.state,1,0)
+  first.saveMix()
+  data.set('muar.v1.selection',JSON.stringify({mood:'Night',genre:['Jazz','House','Jazz'],influence:['Greek','Italian'],evolution:'Off'}))
+  const night=load()
+  assert.equal(night.state.mood,4)
+  assert.deepEqual(night.state.genre,[1,5])
+  assert.deepEqual(night.state.influence,[1,2])
+  assert.equal(night.state.evolution,0)
+  night.state.bpm=60
+  night.setStep(night.state,0,0)
+  night.setStep(night.state,2,1)
+  night.setStep(night.state,3,5)
+  night.saveSelection()
+  night.saveMix()
+  const restored=load()
+  assert.equal(restored.state.bpm,60)
+  assert.deepEqual(restored.state.levels,night.state.levels)
+  assert.equal(restored.state.levels[4],0)
+  assert.deepEqual(restored.state.influence,[1,2])
+  assert.equal(restored.state.evolution,0)
+  assert.equal(restored.preset(0,[1]).bpm,120)
+  assert.equal(restored.preset(0,[1]).levels[1],0)
+  Object.assign(restored.state,newPreset(4,[1,5]))
+  restored.saveMix()
+  assert.ok(load().isDefaultMix())
+  assert.equal(load().preset(0,[1]).bpm,120)
+  data.set('muar.v1.selection','{')
+  data.set('muar.v1.mix.Focus|House',JSON.stringify({bpm:999,steps:{Bass:-1,Melody:2.5,Drums:'0'}}))
+  assert.ok(load().isDefaultMix())
+  data.set('muar.v1.selection',JSON.stringify({mood:9,genre:[],influence:['Neutral','Greek','Unknown'],evolution:false}))
+  assert.deepEqual(load().state.influence,[2])
+  assert.deepEqual(load().state.genre,[1])
+  const blocked=()=>{throw new Error('Storage unavailable')}
+  const session=load({getItem:blocked,setItem:blocked,removeItem:blocked})
+  session.saveSelection()
+  session.saveMix()
+  session.state.bpm=180
+  session.saveMix()
+  assert.equal(session.preset(0,[1]).bpm,180)
+  console.log('Settings, independent mixes, reset, invalid data and blocked storage verified.')
+}
 function checkWorklet(){
   const source=script.slice(script.indexOf('const definitions='),script.indexOf('const path=URL.createObjectURL'))
   const code=vm.runInThisContext('(function(){'+core+source+';return src})()')
@@ -167,4 +223,5 @@ checkCombinations()
 checkBlends()
 checkEvolution()
 checkUpdates()
+checkSettings()
 checkWorklet()

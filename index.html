@@ -892,7 +892,7 @@ function smoothStep(t){
   t=Math.min(1,Math.max(0,t))
   return t*t*(3-2*t)
 }
-function createMesh(canvas){
+function createMesh(canvas,initialMood=0){
   const context=canvas.getContext('2d',{alpha:false})
   const {width,height}=canvas
   const image=context.createImageData(width,height),pixels=image.data
@@ -906,7 +906,7 @@ function createMesh(canvas){
     [night,.65,'10092c 8c20a4 362193 210548 6120c6 150e51 431376']
   ].map(([move,speed,hex],i)=>{
     const palette=hex.match(/[0-9a-f]{2}/g).map(byte=>parseInt(byte,16))
-    const weight=i===0?1:0
+    const weight=i===initialMood?1:0
     return {move,speed,palette,weight,fade:weight}
   })
   const colors=new Float32Array(patterns[0].palette.length)
@@ -1204,12 +1204,76 @@ function toggleSelection(key,ids,index){
   return key==='genre'?ids:[0]
 }
 const presets=new Map()
-function preset(mood,genre){
-  const key=mood+'|'+genre.join()
-  if(!presets.has(key))presets.set(key,newPreset(mood,genre))
-  return presets.get(key)
+const amounts=moods.map(preset=>preset.levels.map(center=>{
+  const stop=Math.min(4,Math.max(1,Math.round(center/20)))
+  return Array.from({length:6},(_,n)=>Math.round(n<=stop?center*n/stop:center+(100-center)*(n-stop)/(5-stop)))
+}))
+function setStep(mix,i,step){
+  const mood=moods[mix.mood]
+  mix.levels[i]=amounts[mix.mood][i][step]
+  if(i===0)mix.levels[4]=Math.round(mix.levels[0]*mood.levels[4]/mood.levels[0])
 }
-let state=preset(0,[1])
+function stepOf(i){return amounts[state.mood][i].indexOf(state.levels[i])}
+const storagePrefix='muar.v1.'
+function readSetting(key){
+  try{return JSON.parse(localStorage.getItem(storagePrefix+key))}
+  catch{return null}
+}
+function writeSetting(key,value){
+  try{
+    if(value===null)localStorage.removeItem(storagePrefix+key)
+    else localStorage.setItem(storagePrefix+key,JSON.stringify(value))
+  }catch{
+    // Keep using the in-memory presets when storage is blocked or full.
+  }
+}
+function mixKey(mood,genre){
+  return 'mix.'+moods[mood].name+'|'+genre.map(i=>genres[i].name).sort().join()
+}
+function preset(mood,genre){
+  const key=mixKey(mood,genre)
+  if(presets.has(key))return presets.get(key)
+  const mix=newPreset(mood,genre),saved=readSetting(key)
+  if(Number.isInteger(saved?.bpm)&&saved.bpm>=60&&saved.bpm<=180)mix.bpm=saved.bpm
+  for(const i of layers){
+    const step=saved?.steps?.[labels[i]]
+    if(Number.isInteger(step)&&step>=0&&step<=5)setStep(mix,i,step)
+  }
+  presets.set(key,mix)
+  return mix
+}
+function saveMix(){
+  const {mood,genre,bpm}=state
+  const steps=Object.fromEntries(layers.map(i=>[labels[i],stepOf(i)]))
+  writeSetting(mixKey(mood,genre),isDefaultMix()?null:{bpm,steps})
+}
+function isDefaultMix(){
+  const {mood,genre}=state,defaults=defaultLevels(mood,genre)
+  return state.bpm===defaultBpm(mood,genre)&&layers.every(i=>state.levels[i]===defaults[i])
+}
+function saveSelection(){
+  const {mood,genre,influence}=state
+  writeSetting('selection',{
+    mood:moods[mood].name,genre:genre.map(i=>genres[i].name),
+    influence:influence.map(i=>influences[i].name),evolution:evolution[state.evolution].name
+  })
+}
+function savedIds(values,names){
+  if(!Array.isArray(names))return []
+  return Array.from(values.keys()).filter(i=>names.includes(values[i].name))
+}
+function restoreSelection(){
+  const saved=readSetting('selection')
+  const mood=moods.findIndex(m=>m.name===saved?.mood)
+  const genre=savedIds(genres,saved?.genre)
+  const influence=savedIds(influences,saved?.influence).filter(i=>i!==0)
+  const speed=evolution.findIndex(e=>e.name===saved?.evolution)
+  const mix=preset(mood<0?0:mood,genre.length?genre:[1])
+  if(influence.length)mix.influence=influence
+  if(speed>=0)mix.evolution=speed
+  return mix
+}
+let state=restoreSelection()
 let playing=false,busy=false,ctx,node,gain,audioTimer,legacy
 let media=null
 try{media=navigator.mediaSession||null}catch{}
@@ -1319,6 +1383,7 @@ function selectSetting(key,index){
     state.evolution=evolution
   }else if(key==='influence')state.influence=toggleSelection(key,influence,index)
   else state.evolution=index
+  saveSelection()
   if(reduceMotion.matches)wakeMesh()
   refresh()
   syncAudio()
@@ -1448,15 +1513,9 @@ async function toggleScreen(){
   }catch{notify('Full screen is unavailable in this window.')}
 }
 
-const amounts=moods.map(preset=>preset.levels.map(center=>{
-  const stop=Math.min(4,Math.max(1,Math.round(center/20)))
-  return Array.from({length:6},(_,n)=>Math.round(n<=stop?center*n/stop:center+(100-center)*(n-stop)/(5-stop)))
-}))
-function stepOf(i){return amounts[state.mood][i].indexOf(state.levels[i])}
 function setPart(i,delta){
   const step=Math.max(0,Math.min(5,stepOf(i)+delta))
-  state.levels[i]=amounts[state.mood][i][step]
-  if(i===0)state.levels[4]=Math.round(state.levels[0]*moods[state.mood].levels[4]/moods[state.mood].levels[0])
+  setStep(state,i,step)
   commitMix()
 }
 function showTrack(i){
@@ -1492,11 +1551,9 @@ function showMixer(){
   $('minus').disabled=state.bpm===60
   $('plus').disabled=state.bpm===180
   for(const i of layers)showTrack(i)
-  const {mood,genre}=state
-  const defaults=defaultLevels(mood,genre)
-  $('reset').disabled=state.bpm===defaultBpm(mood,genre)&&layers.every(i=>state.levels[i]===defaults[i])
+  $('reset').disabled=isDefaultMix()
 }
-function commitMix(){showMixer();syncAudio()}
+function commitMix(){showMixer();syncAudio();saveMix()}
 $('reset').onclick=()=>{
   const {mood,genre}=state
   state.bpm=defaultBpm(mood,genre)
@@ -1523,7 +1580,7 @@ document.addEventListener('keydown',e=>{
 })
 
 function animate(){
-  const draw=createMesh($('mesh'))
+  const draw=createMesh($('mesh'),state.mood)
   let last=0,id=0
   function audioPosition(now){
     if(!ctx)return 0
