@@ -106,7 +106,10 @@ h1{font-size:clamp(2rem,min(5.5vw,10svh),6.6rem);letter-spacing:-.066em;font-wei
 #menu .item{--lag:calc(var(--order,0)*35ms)}
 #selectors{display:grid;flex:none;gap:10px}
 #selectors .selector{width:100%;min-height:42px;--press:1;border-radius:var(--mood-radius)}
-.value{display:flex;align-items:center;justify-content:center;gap:7px;min-width:122px;height:calc(2 * var(--mood-radius));padding:0 12px;background:var(--tint);border-radius:var(--mood-radius);font-size:.9rem;font-weight:700}
+.value{display:flex;align-items:center;justify-content:space-between;gap:10px;height:calc(2 * var(--mood-radius));padding:0 16px;background:var(--tint);border-radius:var(--mood-radius);font-size:.9rem;font-weight:700}
+.value .swap{justify-items:start}
+/* Reserve the widest name and a one-digit count in the same grid cell as the label. */
+.value .swap::before{content:'West African +9';grid-area:1/1;visibility:hidden}
 .value svg{width:16px;height:16px;stroke-width:2.2;transition:transform .4s var(--out)}
 .selector[aria-expanded=true] svg{transform:rotate(180deg)}
 #menuBody{
@@ -128,7 +131,9 @@ h1{font-size:clamp(2rem,min(5.5vw,10svh),6.6rem);letter-spacing:-.066em;font-wei
 .choice small{opacity:.68;margin-left:12px;font-weight:500;letter-spacing:0}
 @media(max-width:390px){
   .pairs .choice{padding:0 9px;font-size:.83rem}
-  .value{min-width:108px}
+}
+@media(max-width:310px),(max-height:465px) and (min-width:530px){
+  .value{font-size:.84rem;padding:0 12px;gap:8px}
 }
 @media(max-width:310px){
   #options.pairs{grid-template-columns:1fr}
