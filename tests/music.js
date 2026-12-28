@@ -193,6 +193,35 @@ function checkSettings(){
   assert.equal(session.preset(0,[1]).bpm,180)
   console.log('Settings, independent mixes, reset, invalid data and blocked storage verified.')
 }
+function meshRenderer(mood){
+  let frame
+  const canvas={width:64,height:64,getContext:()=>({
+    createImageData:()=>({data:new Uint8ClampedArray(64*64*4)}),
+    putImageData:im=>frame=Buffer.from(im.data)
+  })}
+  const draw=createMesh(canvas,mood)
+  return (phase,accent,progress)=>{
+    draw(phase,accent,mood,1,progress)
+    return frame
+  }
+}
+function checkMeshIntro(){
+  for(let i=0;i<moods.length;i++){
+    const render=meshRenderer(i)
+    assert.ok(render(0,0,0).every(value=>value===255))
+    const partial=render(0,0,.45),full=render(0,0)
+    // At a fixed phase a uniform fade would expose each pixel in the same proportion.
+    const coverage=[]
+    for(let k=0;k<full.length;k+=4){
+      const start=765-partial[k]-partial[k+1]-partial[k+2]
+      const end=765-full[k]-full[k+1]-full[k+2]
+      if(end>0)coverage.push(start/end)
+    }
+    assert.ok(Math.max(...coverage)-Math.min(...coverage)>.4,moods[i].name)
+    assert.ok(render(0,0,.999).equals(full))
+  }
+  console.log('White start, gradual color spread and final gradient verified in all moods.')
+}
 function checkWorklet(){
   const source=script.slice(script.indexOf('const definitions='),script.indexOf('const path=URL.createObjectURL'))
   const code=vm.runInThisContext('(function(){'+core+source+';return src})()')
@@ -211,12 +240,8 @@ function checkWorklet(){
   assert.deepEqual(worklet.player.s.genre,[7])
   const {phase,accent}=meter.update(.033,3,true,120)
   assert.ok(accent>0&&phase>0)
-  let frame
-  const mesh=createMesh({width:64,height:64,getContext:()=>({createImageData:()=>({data:new Uint8ClampedArray(64*64*4)}),putImageData:im=>frame=Buffer.from(im.data)})})
-  mesh(phase,accent,0,1)
-  const first=frame
-  mesh(phase+.3,accent,0,1)
-  assert.ok(!first.equals(frame))
+  const render=meshRenderer(0)
+  assert.ok(!render(phase,accent).equals(render(phase+.3,accent)))
   console.log('State updates, worklet processor, audio meter and mesh verified.')
 }
 checkCombinations()
@@ -224,4 +249,5 @@ checkBlends()
 checkEvolution()
 checkUpdates()
 checkSettings()
+checkMeshIntro()
 checkWorklet()
