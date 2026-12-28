@@ -767,7 +767,7 @@ function createMesh(canvas){
 function createMotion(){
   const history=[]
   const idleSpeed=.125
-  let phase=0,accent=0,level=0,speed=idleSpeed
+  let phase=0,speed=idleSpeed,level=0,swell=0,rhythm=0,pulse=0
   function push(data){
     if(history.length>=175)history.shift()
     history.push(data)
@@ -775,16 +775,20 @@ function createMotion(){
   function update(dt,now,live,tempo){
     if(!live)history.length=0
     level*=Math.exp(-dt/.29)
+    rhythm*=Math.exp(-dt/.1)
     while(history.length&&history[0][0]<=now){
-      const [,signal]=history.shift()
-      const energy=signal[0]*3+signal[1]*2+signal[2]*4+signal[3]*4+signal[4]*5+signal[5]*10
+      const [kick,bass,chords,lead,percussion,surf]=history.shift()[1]
+      const energy=kick*3+bass*2+chords*4+lead*4+percussion*5+surf*10
       level=Math.max(level,Math.min(1,energy))
+      rhythm=Math.max(rhythm,Math.min(1,kick*2.7+bass*2.1+percussion*5))
     }
-    accent+=(level-accent)*(1-Math.exp(-dt/.15))
-    const target=live?tempo/120*(.16+.22*accent):idleSpeed
+    // Let the rhythm push the colors briefly without accelerating the whole pattern.
+    pulse+=(rhythm-pulse)*(1-Math.exp(-dt/.065))
+    swell+=(level-swell)*(1-Math.exp(-dt/.15))
+    const target=live?tempo/120*(.16+.22*swell):idleSpeed
     speed+=(target-speed)*(1-Math.exp(-dt/.36))
     phase+=dt*speed
-    return {phase,accent}
+    return {phase,accent:swell+.32*pulse}
   }
   return {push,update}
 }
