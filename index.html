@@ -284,13 +284,13 @@ const moods=[
 ]
 // Each group of four characters is one beat. The first kick pattern anchors the groove.
 const genres=[
-  {name:'Electronic',trim:1,motion:1.02,bpm:110,swing:.044,kick:'kick',snare:'clap',bass:'bass0',keys:['glass','keys'],lead:['note1','bell'],
+  {name:'Electronic',trim:1,motion:1.02,bpm:110,swing:.044,dance:true,kick:'kick',snare:'clap',bass:'bass0',keys:['glass','keys'],lead:['haze','tines'],
     beats:['x.....x.x....x..','x..x....x.x...x.','x....x...x..x...'],hats:'..x.x.x...x.x.x.',low:[0,3,6,10,14],comp:[0,6,11],line:[2,5,8,10,14]},
-  {name:'House',trim:0.96,motion:1,bpm:118,swing:.105,kick:'kick',snare:'clap',bass:'bass0',keys:['keys','silk'],lead:['note0','note1'],
+  {name:'House',trim:0.96,motion:1,bpm:118,swing:.105,dance:true,kick:'kick',snare:'clap',bass:'bass0',keys:['keys','silk'],lead:['tines','haze'],
     beats:['x...x...x...x...','x...x...x...x..x','x...x..xx...x...'],hats:'..x...x...x...x.',low:[2,6,9,12,14],comp:[0,6,10],line:[3,6,9,11,14]},
-  {name:'Techno',trim:0.87,motion:1.09,bpm:128,swing:.025,kick:'hard',snare:'snap',bass:'bass2',keys:['brass','glass'],lead:['note2','pulse'],
+  {name:'Techno',trim:0.87,motion:1.09,bpm:128,swing:.025,dance:true,kick:'hard',snare:'snap',bass:'bass2',keys:['brass','glass'],lead:['pulse','haze'],
     beats:['x...x...x...x...','x...x...x..xx...','x...x.x.x...x...'],hats:'..xx..x...xx..x.',low:[1,2,3,5,6,7,9,10,11,13,14,15],comp:[2,7,10,14],line:[0,3,6,8,11,14]},
-  {name:'Hip-Hop',trim:1,motion:0.98,bpm:90,swing:.23,kick:'hard',snare:'snare',bass:'sub',keys:['keys','piano'],lead:['flute','bell'],
+  {name:'Hip-Hop',trim:1,motion:0.98,bpm:90,swing:.23,kick:'hard',snare:'snare',bass:'sub',keys:['keys','piano'],lead:['flute','tines'],
     beats:['x..x......x...x.','x......xx..x....','x.x...x...x.....'],hats:'x.x.x.xxx.x.x.x.',low:[0,3,10,14],comp:[0,7,10],line:[0,3,7,10,15]},
   {name:'Lo-Fi',trim:1.22,motion:0.92,bpm:78,swing:.27,kick:'soft',snare:'rim',bass:'bass1',keys:['felt','keys'],lead:['nylon','glass'],
     beats:['x.....x..x......','x..x......x.....','x......x..x..x..'],hats:'..x.x.x...x...x.',low:[0,6,9],comp:[0,6,11],line:[2,6,9,12]},
@@ -345,18 +345,21 @@ function buildInstruments(bank){
   let seed=8735
   const noise=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/2147483648-1)
   function tone(id,root,partials,decay,options={}){
-    const {attack=.003,stretch=0,pairs=0,vibrato=0,air=0,pick=0,drive=0,ratios=[]}=options
+    const {attack=.003,stretch=0,pairs=0,vibrato=0,air=0,pick=0,drive=0,ratios=[],damp=vibrato? .035:.32}=options
     const base=440*2**((root-69)/12),length=Math.ceil(rate*Math.min(6,decay*5+.3))
-    const sample=new Float32Array(length)
+    const L=new Float32Array(length),R=pairs?new Float32Array(length):L
     for(let i=0;i<partials.length;i++){
       const harmonic=i+1,freq=base*(ratios[i]||harmonic)*Math.sqrt(1+stretch*(harmonic*harmonic-1))
-      const damping=Math.exp(-(1+i*(vibrato ? .035 : .32))/(rate*decay))
-      for(const sign of pairs?[-1,1]:[0]){
+      const damping=Math.exp(-(1+i*damp)/(rate*decay))
+      // Keep a centered string so the detuned sides don't cancel on mono speakers.
+      for(const sign of pairs?[0,-1,1]:[0]){
         const radians=tau*freq*(1+sign*pairs)/rate,cos=Math.cos(radians),sin=Math.sin(radians)
-        const angle=noise()*.4
-        let x=Math.cos(angle),y=Math.sin(angle),gain=partials[i]
+        const angle=noise()*(sign?2.4:.4)
+        const side=sign<0?L:R
+        let x=Math.cos(angle),y=Math.sin(angle),gain=partials[i]*(sign? .67:1)
         for(let k=0;k<length;k++){
-          sample[k]+=y*gain
+          side[k]+=y*gain
+          if(!sign&&pairs)L[k]+=y*gain
           const next=x*cos-y*sin
           y=y*cos+x*sin
           x=next
@@ -364,34 +367,85 @@ function buildInstruments(bank){
         }
       }
     }
-    let peak=.0001,breath=0,pluck=pick
+    let peak=.0001
     const fade=Math.exp(-1/(.012*rate))
-    const output=new Float32Array(length)
-    for(let k=0;k<length;k++){
-      const t=k/rate,pos=k+vibrato*Math.sin(t*31)*Math.min(1,t*3),j=pos|0,f=pos-j
-      const value=j<length-1?sample[j]+(sample[j+1]-sample[j])*f:0
-      breath+=.36*(noise()-breath)
-      const wave=(drive?Math.tanh(value*drive):value)+breath*(air+pluck)
-      pluck*=fade
-      output[k]=wave*Math.min(1,t/attack,(length-k)/(rate*.16))
-      peak=Math.max(peak,Math.abs(output[k]))
+    function finish(sample){
+      let breath=0,pluck=pick
+      const output=new Float32Array(length)
+      for(let k=0;k<length;k++){
+        const t=k/rate,pos=k+vibrato*Math.sin(t*31)*Math.min(1,t*3),j=pos|0,f=pos-j
+        const value=j<length-1?sample[j]+(sample[j+1]-sample[j])*f:0
+        breath+=.36*(noise()-breath)
+        const wave=(drive?Math.tanh(value*drive):value)+breath*(air+pluck)
+        pluck*=fade
+        output[k]=wave*Math.min(1,t/attack,(length-k)/(rate*.16))
+        peak=Math.max(peak,Math.abs(output[k]))
+      }
+      return output
     }
+    const left=finish(L),right=pairs?finish(R):left
     const gain=(vibrato||drive ? .77 : .94)/peak
-    for(let i=0;i<length;i++)output[i]*=gain
-    bank[id]={rate,root,L:output,R:output}
+    for(let i=0;i<length;i++){
+      left[i]*=gain
+      if(pairs)right[i]*=gain
+    }
+    bank[id]={rate,root,L:left,R:right}
   }
-  tone('piano',55,[1,.69,.34,.23,.09,.16,.08,.04,.05,.024,.016],1.22,{stretch:.00018,pairs:.00072,pick:.13})
-  tone('felt',55,[1,.39,.2,.08,.025,.02],1.4,{stretch:.00013,pairs:.001,attack:.009,pick:.1})
-  tone('keys',55,[1,.32,.11,.08,.024,.02],1.56,{ratios:[1,2.003,3,5.02,7,9.1],pick:.04})
-  tone('bell',69,[1,.43,.22,.11,.07,.03],1.3,{ratios:[1,2,2.995,4.14,5.43,7.27]})
-  tone('glass',60,[1,.1,.23,.26,.05,.09],1.45,{pairs:.0013,attack:.019})
-  tone('pulse',60,[1,.065,.54,.04,.26,.025,.13,.02,.08,.015,.04],.52,{drive:1.15})
+  // The hammer excites a short, bright set of string modes before the body rings out.
+  function keyboard(id,root,partials,decay,options,strike){
+    tone(id,root,partials,decay,options)
+    const {L,R}=bank[id],base=440*2**((root-69)/12)
+    for(let n=2;n<=23;n++){
+      const freq=n*base*Math.sqrt(1+options.stretch*(n*n-1))
+      const angle=tau*freq/rate,damping=Math.exp(-(8+n)/rate)
+      const resonance=2*Math.cos(angle)*damping
+      let a=noise()*strike/Math.sqrt(n),b=a*Math.cos(angle)
+      for(let j=0;j<rate*.6;j++){
+        const hit=a*Math.min(1,j/(rate*.004))
+        L[j]+=hit
+        R[j]+=hit
+        const next=resonance*a-damping*damping*b
+        b=a
+        a=next
+      }
+    }
+  }
+  keyboard('piano',55,[1,.69,.34,.23,.09,.16,.08,.04,.05,.024,.016],1.22,{stretch:.00018,pairs:.00072,pick:.22},.125)
+  keyboard('felt',55,[1,.39,.2,.08,.025,.02],1.4,{stretch:.00013,pairs:.001,attack:.009,pick:.27},.055)
+  keyboard('keys',55,[1,.62,.32,.19,.12,.08,.044,.024],1.7,{pairs:.0018,attack:.016,pick:.24,stretch:.00012,damp:.87},.071)
+  keyboard('tines',62,[1,.67,.28,.16,.15,.12,.09,.046,.054,.03],1.85,{ratios:[1,2.002,3,3.996,5.01,6.99,9.08,11.02,14.18,17.1],pairs:.0015,attack:.018,pick:.27,damp:1.65,stretch:.00007},.13)
+  tone('bell',64,[1,.52,.24,.13,.07,.03],1.9,{ratios:[1,2,2.995,4.14,5.43,7.27],pairs:.0014,attack:.073,damp:1.2})
+  tone('glass',60,[1,.46,.31,.26,.18,.09,.07,.04],2.08,{pairs:.0027,attack:.057,damp:.8})
+  tone('haze',60,[1,.76,.53,.42,.28,.22,.18,.14,.12,.08,.05,.03],2.4,{pairs:.0034,attack:.084,vibrato:1.3,air:.024,damp:.7})
+  tone('pulse',60,[1,.77,.48,.31,.25,.27,.15,.13,.11,.09,.07],1.29,{pairs:.0036,attack:.046,vibrato:1.7,damp:1.46,air:.046})
   tone('sub',33,[1,.23,.11,.045],2.1,{drive:1.26,attack:.009})
   tone('upright',36,[1,.62,.37,.11,.08,.033],.49,{pick:.28,stretch:.00026,attack:.006})
-  tone('electricBass',36,[1,.81,.39,.14,.12,.08,.06,.02],.94,{pick:.27,drive:.86})
-  tone('electric',52,[1,.72,.48,.18,.09,.24,.14,.09,.05,.04,.025],1.05,{pick:.25,drive:1.25,stretch:.00004})
-  tone('drive',52,[1,.53,.27,.12,.08,.04],1.2,{pairs:.0018,drive:2.1,pick:.13})
-  tone('nylon',57,[1,.59,.22,.04,.15,.09,.021,.054],.79,{pick:.29,stretch:.00006})
+  // A fractional delay line models a plucked string. Each round trip loses more treble.
+  function guitar(id,root,pick,decay,drive,brightness){
+    const hz=440*2**((root-69)/12),period=rate/hz,n=Math.floor(period),fraction=period-n
+    const loss=Math.exp(-1/(hz*decay)),length=Math.ceil(rate*decay*5)
+    const string=new Float32Array(length),out=new Float32Array(length),pickup=Math.round(period*.17)
+    const damped=j=>.84*string[j]+.08*(string[j+1]+string[j-1])
+    let body=0
+    for(let i=0;i<length;i++){
+      if(i<=n+1){
+        const x=i/period
+        string[i]=Math.min(x/pick,(1-x)/(1-pick))-.5+noise()*.26
+      }else{
+        const j=i-n
+        string[i]=((1-fraction)*damped(j)+fraction*damped(j-1))*loss
+      }
+      const current=string[i]-(i<pickup?0:string[i-pickup])
+      const amp=Math.tanh(current*drive)
+      body+=brightness*(amp-body)
+      out[i]=body*.82*Math.min(1,i/(.004*rate),(length-i)/(.16*rate))
+    }
+    bank[id]={rate,root,L:out,R:out}
+  }
+  guitar('electricBass',36,.31,1.08,2,.25)
+  guitar('electric',52,.115,1.32,2.1,.59)
+  guitar('drive',52,.08,1.46,3.8,.47)
+  guitar('nylon',57,.28,.88,1.69,.49)
   tone('mandolin',64,[1,.91,.55,.31,.16,.25,.07,.1,.05,.08],.39,{pairs:.0027,pick:.56})
   tone('bouzouki',62,[.78,.93,.56,.14,.24,.16,.28,.18,.09,.11,.1],.68,{pairs:.0018,pick:.58,stretch:.00005})
   tone('koto',62,[1,.32,.43,.09,.28,.03,.19,.014,.1,.042],.88,{pick:.49,stretch:.00023})
@@ -399,9 +453,9 @@ function buildInstruments(bank){
   tone('sitar',60,[.74,.94,.52,.62,.54,.29,.45,.28,.26,.2,.17,.07,.13,.09,.08],1.26,{pairs:.0019,drive:.89,pick:.64})
   tone('kora',60,[1,.32,.12,.25,.11,.042],.6,{pick:.17,stretch:.00027})
   tone('balafon',60,[1,.32,.125,.09],.34,{ratios:[1,3.98,7.28,10.43],pick:.26})
-  tone('reed',60,[1,.16,.46,.17,.26,.06,.13],2.2,{vibrato:3,attack:.031,air:.035})
+  tone('reed',60,[1,.41,.38,.23,.19,.11,.13,.09,.04],2.2,{vibrato:3,attack:.057,air:.12,pairs:.0011,damp:.22})
   tone('accordion',60,[1,.69,.46,.31,.21,.17,.11,.06,.06],3,{vibrato:1.5,pairs:.004,attack:.038,air:.045})
-  tone('flute',69,[1,.14,.053,.025],2.2,{vibrato:3.3,air:.075,attack:.055})
+  tone('flute',65,[1,.34,.19,.09,.052,.025],2.2,{vibrato:3.3,air:.14,attack:.071,pairs:.0014})
   tone('bamboo',67,[1,.27,.14,.06,.022],1.8,{vibrato:4.7,air:.17,attack:.074})
   tone('violin',64,[.75,1,.53,.64,.31,.4,.24,.13,.22,.12,.07,.1],3,{vibrato:4.1,attack:.087,air:.062})
   tone('fiddle',62,[1,.88,.4,.68,.44,.17,.29,.14,.13,.16,.09],2.6,{vibrato:2.8,pairs:.0011,attack:.064,air:.09})
@@ -490,7 +544,7 @@ class Arrangement {
     const contour=[this.choose([0,2,4])]
     for(let i=1;i<line.length;i++){
       const last=contour[i-1]
-      const near=notes.filter(n=>n!==last&&Math.abs(n-last)<=3)
+      const near=notes.filter(n=>n!==last&&Math.abs(n-last)<=2)
       contour.push(this.choose(near))
     }
     // Keep an audible identity for a section, with a different answer in the second half.
@@ -526,31 +580,39 @@ class Arrangement {
     const p=this.player,b=p.bank[id]
     const name=(kind===1?this.low:kind===2?this.backing:this.lead).name
     const base=b.root??(kind===1?33:57)
-    const cutoff=(name==='Lo-Fi'?2300:name==='Ambient'?3400:7400)*(.52+.48*p.s.density)*(.68+.49*this.random())
+    const filter=id==='bass2'?265:id==='bass0'?490:id==='pulse'?1800:name==='Lo-Fi'?2600:name==='Ambient'?3400:8400
+    const cutoff=filter*(.52+.48*p.s.density)*(.68+.49*this.random())
     const detune=(this.random()-.5)*(name==='Lo-Fi'? .19:.046)
-    const send=kind===1? .018:kind===2? .29:.4
-    const echo=kind===3?(name==='Rock'||name==='Classical'? .045:.19):.014
-    p.hit(id,kind,midi-base+detune,level*(.92+.14*this.random()),length,tail,.002,pan,cutoff,send,echo,lag)
+    const send=kind===1? .018:kind===2? .38:.57
+    const echo=kind===3?(name==='Rock'||name==='Classical'? .045:.27):.014
+    const touch=kind===3?Math.min(1,2**((67-midi)/18)):1
+    p.hit(id,kind,midi-base+detune,touch*level*(.92+.14*this.random()),length,tail,.004,pan,cutoff,send,echo,lag)
   }
   drums(i,bar,lag,fill,thin){
     const p=this.player,g=this.kit,f=this.drumColor,name=g.name
     const beat=g.beats[this.beat],jazz=name==='Jazz',rock=name==='Rock'
-    const main=i%4===0
+    const main=i%4===0,dance=g.dance
     if(!thin&&(beat[i]==='x'||(i===14&&bar===7&&this.version===2))){
-      const gain=(main? .5:.355)*(jazz? .48:g.quiet? .45:rock?1.56:1)
-      p.hit(g.kick,0,main?0:-.7,gain,.42,.045,.0003,0,15000,.045,0,main?0:lag)
+      const gain=(main? .5:.355)*(jazz? .48:g.quiet? .45:rock?1.56:dance? .88:1)
+      p.hit(g.kick,0,main?0:-.7,gain,dance? .24:.42,.075,.0003,0,15000,.045,0,main?0:lag)
       p.dip=(main?1:.6)*(jazz||rock||g.quiet? .23:1)
     }
     if(!thin&&(i===4||i===12||i===15&&fill)){
-      const v=g.snare==='snare'? .31:g.snare==='rim'? .29:jazz? .196:.156
+      const v=g.snare==='snare'? .28:g.snare==='rim'? .25:.135
       p.hit(g.snare,0,this.random()-.5,v*(i===15? .5:1)*(g.quiet? .48:1),.29,.032,.0002,.045,11600,.18,.012,lag+.004)
+      if(dance&&i!==15)p.hit('clap',0,-2.5,.073,.18,.06,.001,-.45,8600,.49,.07,lag+.018)
     }
+    if(dance&&!thin&&(i===3&&bar%2||i===11))p.hit('rim',4,-4,.091,.09,.04,.002,.36,5800,.48,.28,lag+.008)
     const open=(i===14||i===6&&bar%2)&&!g.quiet
     const offbeat=g.hats[i]==='x'||(i===this.version*2+3&&bar%2===1&&p.s.density>.7)
     if(offbeat){
       const late=jazz&&i%4===2?this.q*.63:0
-      const gain=(i%4===2? .093:.063)*(thin? .48:1)*(g.quiet? .45:1)
-      p.hit(open?'open':'hat',0,jazz?-3:this.random()-.5,gain,open? .28:.09,.024,.0003,-.24,12100,.12,0,lag+late)
+      const gain=(i%4===2? .18:.098)*(thin? .48:1)*(g.quiet? .45:1)*(.78+.36*this.random())
+      p.hit(open?'open':'hat',0,jazz?-3:this.random()-.5,gain,open? .28:.09,.024,.0003,-.29,12100,.12,0,lag+late)
+    }
+    if(dance&&!thin&&i%2&&(i%4===3||bar%2)){
+      const gain=i%4===3? .188:.085
+      p.hit('sh',4,this.random()*3-4,gain,.069,.038,.003,.43,10200,.2,0,lag+.012)
     }
     if(f.accents?.includes(i)&&!thin){
       const id=f.drum||'sh'
@@ -575,16 +637,17 @@ class Arrangement {
     if(midi<28)midi+=12
     if(midi>47)midi-=12
     const steps=passing?1:(pattern[index+1]??16+pattern[0])-i
-    const length=this.q*steps*(slow? .95:name==='Techno'? .62:.83)
-    const gain=slow? .42:jazz? .59:name==='Rock'? .39:name==='Hip-Hop'? .285:.32
+    const length=this.q*steps*(slow? .95:name==='Techno'? .84:i%2? .63:.9)
+    const gain=slow? .42:jazz? .51:name==='Rock'? .34:name==='Hip-Hop'? .285:i%2? .205:.32
     this.tone(g.bass,1,midi,gain,length,0,lag,slow? .25:.045)
   }
   chord(degree){
     const g=this.backing.name
-    const steps=g==='Rock'?[0,4,7]:['Jazz','Lo-Fi','Hip-Hop','House'].includes(g)?[0,2,4,6]:[0,2,4]
+    const rich=['Jazz','Lo-Fi','Hip-Hop','House','Electronic','Ambient'].includes(g)
+    const steps=g==='Rock'?[0,4,7]:rich?[0,2,4,6]:[0,2,4]
     const notes=steps.map(n=>this.pitch(degree+n,2))
     if(g==='Rock')return notes.map(m=>m-12)
-    const center=this.form===1?62:58
+    const center=this.form===1?62:59
     const candidates=[-2,-1,0,1,2].map(shift=>notes.map((_,j)=>{
       const n=j+shift
       let note=notes[(n+notes.length)%notes.length]+12*Math.floor(n/notes.length)
@@ -599,64 +662,103 @@ class Arrangement {
     if(!i)this.voicing=this.chord(degree)
     const notes=this.voicing
     const classical=name==='Classical',ambient=name==='Ambient',rock=name==='Rock'
-    const comp=g.comp.includes(i)
+    const sustain=g.dance&&bar%2===0
+    const comp=g.comp.includes(i)&&!(sustain&&i===g.comp[1])
     if(comp&&(!thin||i===0)){
       if(classical){
         const index=[0,1,2,1,0,2,1,2][i/2]
         this.tone(this.keys,2,notes[index]+(i===8?12:0),.38,this.q*3.1,-.16,lag,.29)
       }else{
         const long=ambient||name==='Cinematic'
-        const gain=ambient? .25:rock? .115:long? .18:name==='Techno'? .094:.165
-        const steps=ambient?17:long?8:rock?2.45:name==='Jazz'?2.1:3.75
+        const gain=ambient? .22:rock? .115:long? .18:name==='Techno'? .114:.165
+        const steps=ambient?17:long||sustain&&i===g.comp[0]?8:rock?2.45:name==='Jazz'?2.1:!i?5.4:3.25
         for(let j=0;j<notes.length;j++){
-          const pan=(j/(notes.length-1)-.5)*.81
-          this.tone(this.keys,2,notes[j],gain*(i===0?1:.86),this.q*steps,pan,lag+j*(rock? .004:.01),long? .64:.23)
+          const pan=(j/(notes.length-1)-.5)*1.12
+          const strum=j*(rock? .004:.013)+this.random()*.006
+          this.tone(this.keys,2,notes[j],gain*(!i?1:i<8? .64:.81),this.q*steps,pan,lag+strum,long? .64:.34)
         }
       }
     }
-    if(i===0&&bar%2===0&&(this.part%2||this.form===1||classical||name==='Cinematic')){
+    if(i===0&&bar%2===0&&(sustain||this.part%2||this.form===1||classical||name==='Cinematic')){
       const layer=classical||name==='Cinematic'?'strings':'silk'
-      for(const j of [0,2])this.tone(layer,2,notes[j],.103,this.q*27,j? .32:-.32,lag,.58)
+      const ninth=this.pitch(degree+1,2)
+      const top=sustain&&ninth-this.pitch(degree,2)===2?ninth+(ninth<60?12:0):notes[2]
+      this.tone(layer,2,notes[0],.115,this.q*29,-.46,lag,.73)
+      this.tone(layer,2,top,.097,this.q*29,.46,lag+.04,.73)
     }
     if(f.color&&!thin&&i===f.accents[(bar+this.version)%f.accents.length]){
       const note=notes[(i+bar)%notes.length]
       this.tone(f.color,2,note,.154,this.q*2.35,-.32,lag+.01,.19)
     }
   }
+  // Plan the rests first so a note can ring through a skipped beat.
+  melodySteps(bar){
+    const density=this.player.s.density,answer=bar%2===1
+    if((bar+this.version)%8===5&&density<.8)return []
+    if(this.lead.name==='Ambient'&&answer)return [this.line[1]]
+    const steps=this.line.filter((_,j)=>{
+      if(!j)return !answer||bar===3
+      if(j===this.line.length-1)return !answer||bar===1
+      if(answer&&j===1)return true
+      const rest=(bar*7+j*11+this.version*5)%19/19
+      return rest<density-(answer? .38:.16)
+    })
+    const extra=this.melodyColor.accents?.find(i=>i>8&&i<15&&steps.every(t=>Math.abs(t-i)>1))
+    if(answer&&this.version%2&&extra){
+      steps.push(extra)
+      steps.sort((a,b)=>a-b)
+    }
+    return steps
+  }
+  // Keep the contour in a singable register and resolve long notes onto the chord.
+  leadNote(degree,offset,bar){
+    const low=this.lead.name==='Rock'||this.lead.name==='Ambient'
+    const center=bar===7?this.firstNote:(low?60:65)+(this.form===2&&bar>=4?3:0)
+    const previous=this.lastNote??center
+    let best=Infinity,note
+    for(const n of [offset,0,2,4]){
+      const pitch=this.pitch(degree+n,2)
+      const midi=pitch+12*Math.round((previous-pitch)/12)
+      const distance=Math.abs(midi-center)
+      const motion=Math.abs(midi-previous)+Math.max(0,distance-(bar===7?2:5))*2
+      const cost=motion+(midi===this.lastNote?13:0)+(n===offset?0:5)
+      if(cost<best){
+        best=cost
+        note={midi,offset:n}
+      }
+    }
+    if(this.lastNote==null)this.firstNote=note.midi
+    this.lastNote=note.midi
+    return note
+  }
   melody(i,bar,degree,lag,thin){
     const g=this.lead,f=this.melodyColor,p=this.player
-    const index=this.line.indexOf(i),accent=f.accents?.includes(i)
-    const answer=bar%2===1
-    const extra=index<0&&accent&&answer&&i>7&&this.version%2===1
-    if(index<0&&!extra||thin&&index>0)return
-    // Leave room between the call and its answer. Rests stay fixed when evolution is off.
-    const rest=(bar*7+index*11+this.version*5)%19/19
-    if(index>0&&index<this.line.length-1&&rest>p.s.density)return
-    if((bar+this.version)%8===5&&!extra&&(index>0||p.s.density<.7))return
-    if(g.name==='Ambient'&&answer&&index!==1)return
-    const ending=index===this.line.length-1
-    let offset=this.contour[extra?0:index]
-    if(answer&&ending)offset=bar===7?0:2
-    else if(answer&&index===1)offset=4
-    if(this.version===3&&index===2)offset=2
-    if(this.part>=2&&bar===6&&index>=0)offset=this.contour[this.contour.length-1-index]
-    if(bar>=4&&this.version===4&&index===0)offset=4
-    const high=this.form===2&&bar>=4
-    let midi=this.pitch(degree+offset,3)
-    if(midi>(high?86:79))midi-=12
-    if(g.name==='Rock'||g.name==='Ambient')midi-=12
-    const useColor=f.voice&&(index===0||accent||!answer)
+    if(!i){
+      if(!bar)this.lastNote=null
+      this.steps=this.melodySteps(bar)
+    }
+    const index=this.steps.indexOf(i)
+    if(index<0||thin)return
+    const answer=bar%2===1,accent=f.accents?.includes(i),ending=index===this.steps.length-1
+    const gap=(this.steps[index+1]??16)-i
+    const reverse=answer||this.part>=2&&bar===6
+    const shape=reverse?this.contour.length-1-index:index
+    let target=this.contour[shape]
+    if(ending&&answer)target=bar===7?0:2
+    else if(index===0&&bar>=4&&this.version===4)target=4
+    else if((!index||ending||gap>=4)&&target%2)target+=target>2?1:-1
+    const {midi,offset}=this.leadNote(degree,target,bar)
+    const useColor=f.voice&&(!index||accent||!answer)
     const voice=useColor?f.voice:this.voice
-    const gap=(this.line.find(step=>step>i)??16+this.line[0])-i
-    const length=this.q*Math.max(1,gap)*(g.quiet?1.07:.77)
-    const gain=(accent? .475:.39)*(extra? .68:1)*(thin? .69:1)
+    const length=this.q*Math.min(gap,g.quiet?12:7)*(g.quiet?1:ending? .78:.93)
+    const gain=(accent? .46:!index? .44:ending? .37:.34)*(answer? .9:1)
     const pan=.13+.12*Math.sin(bar*.6)
     if(useColor&&accent&&f.ornament==='grace'){
       this.tone(voice,3,this.pitch(degree+offset-1,3)+(midi-this.pitch(degree+offset,3)),gain*.44,.042,pan,lag,.02)
       lag+=.044
     }
-    this.tone(voice,3,midi,gain,length,pan,lag,g.quiet? .37:.16)
-    if(!useColor||extra||index!==0&&!accent||gap<2)return
+    this.tone(voice,3,midi,gain,length,pan,lag,g.quiet? .48:ending? .33:.21)
+    if(!useColor||index!==0&&!accent||gap<2)return
     if(f.ornament==='tremolo'){
       for(let j=1;j<=2;j++)this.tone(voice,3,midi,gain*(.66-.1*j),.078,pan,lag+.071*j,.05)
     }else if(f.ornament==='turn'){
@@ -716,6 +818,7 @@ class Muar {
     this.cut=0
     this.env=0
     this.dip=0
+    this.duck=0
     this.room=state.space*.01
     this.delay=new Float32Array(rate*2)
     this.dIdx=0
@@ -776,6 +879,7 @@ class Muar {
     const ratio=b.rate/f*Math.pow(2,semi/12)
     this.voices.push({
       band:kind===0&&!['soft','hard','kick','liveKick'].includes(id)?4:kind,
+      duck:kind===1? .93:kind===2? .62:kind===3? .34:0,
       fading:0,fadeRate:0,buf:b,kind,pos:offset*b.rate,age:-Math.floor(lag*f),ratio,
       l:level*Math.sqrt(1-pan),r:level*Math.sqrt(1+pan),
       attack:Math.max(1,attack*f),release:hold*f,tail:release*f,slide,
@@ -797,7 +901,7 @@ class Muar {
       this.tapMix=0
     }
     const fk=1-Math.exp(-this.P*2870), damp=1-Math.exp(-this.P*4380)
-    const dc=Math.exp(-this.P*22),bend=Math.exp(-1/(rate*.048))
+    const dc=Math.exp(-this.P*22),bend=Math.exp(-1/(rate*.048)),attack=1-Math.exp(-370/rate)
     for(let k=0;k<total;k++){
       if(this.phase<=0)this.step()
       this.phase--
@@ -806,7 +910,7 @@ class Muar {
       this.room+=(this.s.space*.01-this.room)*r
       this.trim+=(this.s.trim-this.trim)*r
       this.blend+=(1-this.blend)*this.blendSpeed
-      const duck=1-this.dip*.92*levels[0]
+      this.duck+=(this.dip*levels[0]-this.duck)*attack
       let l=0,h=0,send=0,dl=0,dr=0
       for(let v=arr.length-1;v>=0;v--){
         let p=arr[v],a=p.age++,b=p.buf
@@ -822,7 +926,7 @@ class Muar {
           p.fading-=p.fadeRate
           if(p.fading<=0){arr[v]=arr[arr.length-1];arr.pop();continue}
         }else if(p.kind>0&&p.kind<5)env*=.48+.52*this.blend
-        const ii=p.pos|0, frac=p.pos-ii, power=env*levels[p.kind]*(p.kind>0&&p.kind<4?duck:1)
+        const ii=p.pos|0, frac=p.pos-ii, power=env*levels[p.kind]*(1-this.duck*p.duck)
         p.pos+=p.ratio*(1-p.slide)
         if(p.slide)p.slide=p.slide>.00001?p.slide*bend:0
         p.lowL+=p.k*(b.L[ii]+frac*(b.L[ii+1]-b.L[ii])-p.lowL)

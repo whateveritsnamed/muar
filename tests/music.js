@@ -53,6 +53,47 @@ function checkCombinations(){
   assert.equal(grooves.size,genres.length)
   console.log('All 550 combinations produce stereo audio and valid events.')
 }
+function checkPhrasing(){
+  for(let m=0;m<moods.length;m++)for(let g=0;g<genres.length;g++)for(let seed=1;seed<=30;seed++){
+    const p=new Muar(48000,bank,{...config(m,g,0,0),seed:seed*1591})
+    const phrases=[[],[]]
+    for(let i=0;i<256;i++){
+      checkStep(p)
+      const lead=p.voices.find(v=>v.kind===3)
+      if(!lead)continue
+      const pitch=Math.round(lead.buf.root+12*Math.log2(lead.ratio*p.fs/lead.buf.rate))
+      const phrase=phrases[Math.floor(i/128)]
+      const previous=phrase.at(-1)
+      if(previous)assert.ok(Math.abs(previous.pitch-pitch)<=6,genres[g].name+' octave jump')
+      phrase.push({step:i%128,pitch,hold:lead.release})
+    }
+    assert.ok(phrases[0].some(n=>n.hold>4*p.fs*15/p.bpm),genres[g].name+' has no sustained notes')
+    assert.deepEqual(phrases[0],phrases[1],'Evolution Off changed the melody')
+  }
+  console.log('Melodic intervals, sustained notes and repeated phrases verified across 1,500 arrangements.')
+}
+function checkInstruments(){
+  for(const id of ['keys','tines','haze','pulse','strings']){
+    const {L,R,rate}=bank[id]
+    let mid=0,side=0
+    for(let i=0;i<rate;i++){
+      mid+=(L[i]+R[i])**2
+      side+=(L[i]-R[i])**2
+    }
+    assert.ok(mid>side&&side>0,id+' must have stereo width and retain its center in mono')
+  }
+  for(const id of ['electricBass','electric','drive','nylon']){
+    const {L,rate,root}=bank[id]
+    const period=Math.round(rate/(440*2**((root-69)/12)))
+    let energy=0,error=0
+    for(let i=rate/4;i<rate/2;i++){
+      energy+=L[i]**2
+      error+=(L[i]-L[i-period])**2
+    }
+    assert.ok(energy>0&&error<energy*.01,id+' string is out of tune')
+  }
+  console.log('Stereo instruments, mono compatibility and string tuning verified.')
+}
 function checkBlends(){
   assert.deepEqual(toggleSelection('genre',[5],5),[5])
   assert.deepEqual(toggleSelection('genre',[5],1),[1,5])
@@ -256,6 +297,8 @@ function checkWorklet(){
   console.log('State updates, worklet processor, audio meter and mesh verified.')
 }
 checkCombinations()
+checkPhrasing()
+checkInstruments()
 checkBlends()
 checkEvolution()
 checkUpdates()

@@ -63,7 +63,9 @@ On devices with Media Session support, the previous and next track controls swit
 
 ## Structure
 
-On the first press of **Play**, `unpack` decodes the 19 samples in `BANK` and `buildInstruments` synthesizes 36 additional sounds. `Arrangement` writes eight-bar phrases, keeps a short history of motifs and chord progressions and assigns instruments to each part.
+On the first press of **Play**, `unpack` decodes the 19 samples in `BANK` and `buildInstruments` synthesizes 38 additional sounds. The keyboards combine a short hammer strike with a sustained stereo tone. The guitars use a delay line that models a vibrating string.
+
+`Arrangement` writes eight-bar phrases, keeps a short history of motifs and chord progressions and assigns instruments to each part. It plans rests before setting note lengths and chooses nearby pitches so the melody can move smoothly between chords.
 
 `Muar` sequences the notes on the audio clock and mixes six parts in stereo. `initialize` connects the engine to Web Audio through an `AudioWorkletNode`. If the worklet cannot start, it calls `createScriptProcessor` instead.
 
@@ -73,7 +75,7 @@ Keep the SIL Open Font License with the embedded Manrope fonts.
 
 ## Verification
 
-Run `node tests/music.js` to check the audio engine, combinations, transitions, saved settings, evolution timing and mesh response without a browser or external packages.
+Run `node tests/music.js` to check the audio engine, melodic phrasing, stereo width, guitar tuning, combinations, transitions, saved settings, evolution timing and mesh response without a browser or external packages.
 
 Open [index.html](index.html) and play **Focus** with only **House** selected. Set the tempo to 120 BPM and turn **Bass** off. Add **Jazz**, select two influences and set **Evolution** to **Fast**. Switch to **Night** and reload. Check that playback is paused and all four selections are restored.
 
