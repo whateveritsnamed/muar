@@ -514,8 +514,7 @@ class Arrangement {
     this.scale=this.sharedScale()
     // Choose a neighboring key on the circle of fifths, in the bass section's range.
     this.root=24+(s.root+this.choose([0,5,-5,2,-2]))%12
-    const stable=this.scale.map((_,i)=>this.pitch(i+4,0)-this.pitch(i,0)===7)
-    this.progressions=progressions.filter(path=>path.every(i=>stable[i]))
+    this.findProgressions()
     this.progress=0
     this.section=0
     this.part=0
@@ -528,6 +527,33 @@ class Arrangement {
     this.compose()
     this.assignParts(0)
   }
+  edit(s){
+    this.styles=s.genre.map(i=>genres[i])
+    const previous=this.colors
+    this.colors=s.influence.map(i=>influences[i])
+    this.drumColor=this.colors.find(c=>!previous.includes(c))||this.colors[0]
+    this.rearrange=true
+    this.edited=true
+  }
+  findProgressions(){
+    const stable=this.scale.map((_,i)=>this.pitch(i+4,0)-this.pitch(i,0)===7)
+    this.progressions=progressions.filter(path=>path.every(i=>stable[i]))
+  }
+  retune(){
+    const scale=this.sharedScale()
+    if(scale.every((pitch,i)=>pitch===this.scale[i]))return
+    this.scale=scale
+    this.findProgressions()
+    this.player.releaseOutside(this.root,scale)
+    // Keep as many of the original chord roots as the new mode permits.
+    const original=this.changes[0]
+    const distance=path=>path.reduce((sum,n,i)=>{
+      const gap=Math.abs(n-original[i])
+      return sum+(gap?7+Math.min(gap,7-gap):0)
+    },0)
+    const closest=this.progressions.reduce((a,b)=>distance(a)<=distance(b)?a:b)
+    this.setChords(closest)
+  }
   // Keep the rhythm section together while different instruments answer the theme.
   assignBand(){
     const rhythm=this.styles.filter(g=>!g.quiet)
@@ -539,7 +565,8 @@ class Arrangement {
     this.low=this.band[1]||this.kit
   }
   assignParts(bar){
-    if(!bar)this.assignBand()
+    if(!bar||this.rearrange)this.assignBand()
+    this.rearrange=false
     const count=this.band.length,pair=Math.floor(bar/2)
     const change=count>6?pair:count>4?Math.floor(bar/4):0
     this.backing=this.band[(2+change*2)%count]
@@ -557,24 +584,32 @@ class Arrangement {
   }
   choose(list){return list[Math.floor(this.random()*list.length)]}
   sharedScale(){
-    if(this.colors[0].modes)return this.choose(this.colors[0].modes)
+    if(this.colors[0].modes){
+      this.neutral??=this.choose(this.colors[0].modes)
+      return this.neutral
+    }
     if(this.colors.length===1)return this.colors[0].scale
     // Choose a selected mode with the fewest disagreements. Averaging pitches can invent a new mode.
     const distances=this.colors.map(({scale})=>this.colors.reduce((total,other)=>
       total+scale.reduce((sum,n,i)=>sum+Math.abs(n-other.scale[i]),0),0))
     const best=Math.min(...distances)
-    return this.choose(this.colors.filter((_,i)=>distances[i]===best)).scale
+    const options=this.colors.filter((_,i)=>distances[i]===best)
+    return (options.find(c=>c.scale.every((n,i)=>n===this.scale?.[i]))||this.choose(options)).scale
+  }
+  setChords(path){
+    const [a,b,c,d]=path
+    this.theme=this.order.map(i=>path[i])
+    this.contrast=[c,b,a,a,c,b,d,d]
+    this.chords=this.bridge?this.contrast:this.theme
   }
   compose(){
     const available=this.progressions.filter(p=>!this.changes.includes(p))
     const path=this.choose(available)
     this.changes=[path,...this.changes.slice(0,3)]
-    const [a,b,c,d]=path
-    this.theme=this.choose([[a,a,b,b,c,c,d,d],[a,b,c,c,a,b,d,a],[a,a,b,b,c,d,c,d],[a,b,c,d,a,b,c,d]])
-    this.contrast=[c,b,a,a,c,b,d,d]
-    this.chords=this.theme
     this.startPhrase=this.phrase
     this.bridge=false
+    this.order=this.choose([[0,0,1,1,2,2,3,3],[0,1,2,2,0,1,3,0],[0,0,1,1,2,3,2,3],[0,1,2,3,0,1,2,3]])
+    this.setChords(path)
     if(this.section)this.beat=(this.beat+this.choose([1,2]))%3
     this.form=Math.floor(this.section/5)%3
     this.writeRhythm()
@@ -583,6 +618,7 @@ class Arrangement {
   }
   writeRhythm(){
     const style=this.choose(this.styles)
+    this.writer=style
     const line=style.line.slice()
     const flowing=style.name==='Classical'||style.name==='Cinematic'
     if(this.random()<.5)line[0]=line[0]?0:Math.min(line[1]-2,flowing?2:1)
@@ -720,9 +756,10 @@ class Arrangement {
       for(const open of [false,true]){
         const trial=notes.slice()
         if(open)trial.push(trial.splice(1,1)[0]+12)
+        if(trial.some((n,j)=>j&&n-trial[j-1]<2))continue
         const cost=trial.reduce((sum,n,j)=>{
           const movement=Math.abs(n-(this.voicing[j]??(center-7+j*4)))
-          const crowded=j&&n-trial[j-1]<(n<57?4:2)
+          const crowded=j&&n<57&&n-trial[j-1]<4
           return sum+movement+.48*Math.abs(n-center)+(crowded?18:0)
         },0)
         if(cost<best){
@@ -870,7 +907,11 @@ class Arrangement {
   melody(i,bar,degree,lag,thin){
     const g=this.lead,f=this.melodyColor
     if(!i){
-      if(!bar&&!this.player.s.evolution)this.lastNote=null
+      if(!bar&&!this.player.s.evolution){
+        if(this.edited)this.pickup=this.lastNote
+        this.lastNote=this.pickup
+        this.edited=false
+      }
       this.steps=this.melodySteps(bar)
     }
     const index=this.steps.indexOf(i)
@@ -904,7 +945,11 @@ class Arrangement {
   }
   step(){
     const p=this.player,seq=p.tick++,i=seq%16,bar=Math.floor(seq/16)%8
-    if(seq&&seq%128===0)this.advance()
+    if(!i&&this.rearrange)this.retune()
+    if(seq&&seq%128===0){
+      this.advance()
+      if(!this.styles.includes(this.writer))this.writeRhythm()
+    }
     const duration=evolution[p.s.evolution].seconds
     this.q=15/p.bpm
     const degree=this.chords[bar],next=this.chords[(bar+1)%8]
@@ -935,6 +980,7 @@ class Muar {
     this.voices=[]
     this.pending=null
     this.bpm=state.bpm
+    this.tempoRate=.38
     this.blend=1
     this.blendSpeed=1-Math.exp(-7/rate)
     this.energy=new Float64Array(6)
@@ -984,19 +1030,19 @@ class Muar {
       return
     }
     this.pending=null
+    if(s.bpm!==this.s.bpm)this.tempoRate=.38
     this.s=s
     this.setMix(s)
   }
   setMix(s) {
     for(let i=0;i<6;i++)this.target[i]=Math.pow(s.levels[i]*.01,1.35)
   }
-  enterMix() {
-    const next=this.pending
-    this.pending=null
+  releaseOutside(root,scale){
     const release=[.07,.075,.16,.135,.105]
     for(let i=this.voices.length-1;i>=0;i--){
       const v=this.voices[i]
       if(v.kind===5||v.fading)continue
+      if(scale&&(v.kind===0||v.kind===4||scale.includes((v.note-root+12)%12)))continue
       if(v.age<0){
         this.voices.splice(i,1)
         continue
@@ -1004,9 +1050,20 @@ class Muar {
       v.fading=1
       v.fadeRate=1/(this.fs*release[v.kind])
     }
+  }
+  enterMix() {
+    const next=this.pending
+    const live=this.tick&&!next.paused&&next.mood===this.s.mood&&next.seed===this.s.seed
+    this.pending=null
     this.s=next
-    this.score=new Arrangement(this)
     this.setMix(next)
+    this.tempoRate=live? .12:.38
+    if(live){
+      this.score.edit(next)
+      return
+    }
+    this.releaseOutside()
+    this.score=new Arrangement(this)
     this.tick=0
     this.blend=0
   }
@@ -1019,7 +1076,7 @@ class Muar {
     this.voices.push({
       band:kind===0&&!['soft','hard','kick','liveKick'].includes(id)?4:kind,
       duck:kind===1? .93:kind===2? .62:kind===3? .34:0,
-      fading:0,fadeRate:0,id,buf:b,kind,pos:offset*b.rate,age:-Math.floor(lag*f),ratio,
+      fading:0,fadeRate:0,id,buf:b,kind,note:Math.round(pitch),pos:offset*b.rate,age:-Math.floor(lag*f),ratio,
       l:level*Math.sqrt(1-pan),r:level*Math.sqrt(1+pan),
       attack:Math.max(1,attack*f),release:hold*f,tail:release*f,slide,
       k:1-Math.exp(-this.P*freq),lowL:0,lowR:0,outL:0,outR:0,send,echo
@@ -1027,7 +1084,7 @@ class Muar {
   }
   step() {
     if(this.pending&&this.tick%4===0)this.enterMix()
-    this.bpm+=(this.s.bpm-this.bpm)*.38
+    this.bpm+=(this.s.bpm-this.bpm)*this.tempoRate
     if(Math.abs(this.bpm-this.s.bpm)<.04)this.bpm=this.s.bpm
     this.phase+=this.score.step()*this.fs
   }
@@ -1659,10 +1716,11 @@ function selectedIds(key){
   return Array.isArray(state[key])?state[key]:[state[key]]
 }
 function selectSetting(key,index){
-  const {mood,genre,influence,evolution}=state
+  const {mood,genre,influence,evolution,seed}=state
   if(key==='genre'||key==='mood'){
     const nextGenre=key==='genre'?toggleSelection(key,genre,index):genre
     state=preset(key==='mood'?index:mood,nextGenre)
+    if(key==='genre')state.seed=seed
     state.influence=influence
     state.evolution=evolution
   }else if(key==='influence')state.influence=toggleSelection(key,influence,index)

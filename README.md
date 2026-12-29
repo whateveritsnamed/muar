@@ -26,7 +26,7 @@ On your first visit, the player opens on **Focus** with **Classical**, **Neutral
 
 The influences are musical interpretations. Several instruments combine the attack of a recorded guitar, harp or woodwind with synthesized resonances.
 
-Both lists stay open while you mix. Tap a checked option to remove it. Tap the same menu row again to return to the mixer. Changes take effect on the next beat during playback. Switching moods keeps your genres and influences.
+Both lists stay open while you mix. Tap a checked option to remove it. Tap the same menu row again to return to the mixer. During playback, edits keep the beat, tonal center and current theme. Tempo and mix adjustments start on the next beat. The band finishes the current bar before changing instruments or moving into a new scale. Switching moods starts a new piece with your chosen genres and influences.
 
 Try **Hip-Hop** with **Jazz** and uncheck **Classical**. Add **Italian** and **Greek** to hear mandolin and bouzouki phrases over the shared groove.
 
@@ -71,7 +71,7 @@ On the first press of **Play**, `unpack` decodes the samples in `BANK` and `buil
 
 `Arrangement` writes eight-bar phrases and keeps a short history of motifs and chord progressions. It chooses chords that fit the scale and moves individual notes as little as possible between chords. The melody alternates a recurring idea with shorter answers, leaving room for passing notes, sustained notes and rests.
 
-`Muar` sequences the notes on the audio clock and mixes six parts in stereo. Short reflections give the ensemble width while the bass stays centered. When you change the music, previous notes and echoes fade quickly, leaving the room sound to decay naturally.
+`Muar` sequences the notes on the audio clock and mixes six parts in stereo. Short reflections give the ensemble width while the bass stays centered. When a scale changes, notes shared by both scales can keep ringing. Starting a new piece fades the previous notes and echoes while the room sound decays naturally.
 
 `initialize` connects the engine to Web Audio through an `AudioWorkletNode`. If the worklet cannot start, it calls `createScriptProcessor` instead.
 

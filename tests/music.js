@@ -238,6 +238,47 @@ function checkUpdates(){
   assert.equal(p.target[0]+p.target[4],0)
   assert.equal(p.bpm,p.s.bpm)
 }
+function checkLiveEdits(){
+  const p=new Muar(48000,bank,config(0,6))
+  const score=p.score,root=score.root,theme=score.contour
+  for(let i=0;i<38;i++)checkStep(p)
+  const original=score.chords,scale=score.scale,progress=score.progress
+  p.update(config(0,[5,6],3))
+  p.update(config(0,[4,5,6],[3,7]))
+  while(p.tick%4)checkStep(p)
+  assert.deepEqual(p.s.genre,[6])
+  p.hit('cello',1,root+12,.3)
+  const bass=p.voices.at(-1)
+  p.step()
+  assert.equal(p.tick,41,'Editing the band restarted the piece')
+  assert.equal(p.score,score)
+  assert.ok(p.voices.includes(bass)&&!bass.fading)
+  assert.equal(score.scale,scale)
+  assert.equal(score.chords,original)
+  assert.deepEqual(p.s.genre,[4,5,6])
+  while(p.tick<49)checkStep(p)
+  assert.equal(score.root,root)
+  assert.equal(score.contour,theme)
+  assert.ok(score.progress>progress)
+  assert.deepEqual(score.scale,influences[3].scale)
+  assert.equal(score.kit,genres[4])
+  p.update(config(0,6))
+  while(p.tick<65)checkStep(p)
+  assert.equal(score.scale,scale)
+  assert.deepEqual(score.chords,original)
+  assert.equal(score.kit,genres[6])
+  assert.equal(score.contour,theme)
+  let note=score.lastNote
+  for(let i=0;i<512;i++){
+    if(i%11===0)p.update(config(0,i%2?[4,6,9]:[1,5],1+i%10,0))
+    checkStep(p)
+    if(!p.voices.some(v=>v.kind===3))continue
+    assert.ok(Math.abs(score.lastNote.midi-note.midi)<=6)
+    note=score.lastNote
+  }
+  assert.equal(p.tick,577)
+  console.log('Live edits keep the transport, tonal center, theme and compatible notes.')
+}
 function checkTracks(){
   const settings=config(0,6)
   const p=new Muar(48000,bank,settings)
@@ -427,6 +468,7 @@ checkInstruments()
 checkBlends()
 checkEvolution()
 checkUpdates()
+checkLiveEdits()
 checkTracks()
 checkTails()
 checkSettings()
