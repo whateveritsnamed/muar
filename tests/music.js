@@ -200,6 +200,48 @@ function checkBlends(){
   }
   console.log('Multi-select rules, combined instrument roles and stereo levels verified.')
 }
+function checkDuets(){
+  for(const [styles,colors] of [[[5,9],[4,8]],[[5,6],[1,2]],[[3,5,7],[1,2,5,8,10]]]){
+    const p=new Muar(44100,bank,config(2,styles,colors))
+    const song=p.score
+    let replies=0
+    for(let i=0;i<128;i++){
+      checkStep(p)
+      const bar=Math.floor(i/16),solo=bar===4||bar===5
+      const lead=p.voices.filter(v=>v.kind===3)
+      if(!lead.length)continue
+      const id=solo?song.melodyColor.voice:song.voice
+      assert.ok(lead.some(v=>v.id===id&&v.note===song.lastNote.midi),'Lost the soloist in bar '+(bar+1))
+      const reply=lead.find(v=>v.id===song.melodyColor.voice)
+      if(solo||!reply)continue
+      replies++
+      assert.equal(bar%2,1)
+      assert.ok(reply.age<lead.find(v=>v.id===id).age)
+      assert.ok(song.voicing.some(m=>(reply.note-m)%12===0))
+      assert.ok([3,4,5,7,8,9].includes(Math.abs(song.lastNote.midi-reply.note)))
+    }
+    assert.equal(replies,3)
+  }
+  for(const g of [3,5,6]){
+    const p=new Muar(48000,bank,config(0,g))
+    let smooth=0,attacks=0
+    for(let i=0;i<256;i++){
+      checkStep(p)
+      const solo=p.voices.find(v=>v.kind===3)
+      if(!solo)continue
+      if(!solo.pos){
+        attacks++
+        continue
+      }
+      assert.ok(solo.pos<solo.buf.L.length)
+      assert.ok(solo.attack>p.fs*.02)
+      assert.ok(Math.abs(solo.slide)<.01)
+      smooth++
+    }
+    assert.ok(smooth&&attacks)
+  }
+  console.log('The lead carries each phrase and the answering instrument stays in harmony.')
+}
 function checkEvolution(){
   for(let g=0;g<genres.length;g++)for(let speed=0;speed<evolution.length;speed++){
     const p=new Muar(44100,bank,config(g%5,g,g%influences.length,speed))
@@ -481,6 +523,7 @@ checkPhrasing()
 checkHarmony(process.argv.includes('--sweep'))
 checkInstruments()
 checkBlends()
+checkDuets()
 checkEvolution()
 checkUpdates()
 checkLiveEdits()
