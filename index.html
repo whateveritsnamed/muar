@@ -22,15 +22,15 @@
 *{box-sizing:border-box}
 html{background:#fff;color:var(--fg);font-family:Manrope,'Segoe UI',sans-serif;font-size:16px;-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
 body{margin:0;isolation:isolate;overflow:hidden}
-button,.primary{
+button{
   color:inherit;font:inherit;border:0;cursor:pointer;background:none;padding:0;display:inline-flex;
   align-items:center;justify-content:center;flex-shrink:0;user-select:none;touch-action:manipulation;
   white-space:nowrap;line-height:1.28;outline-offset:3px;-webkit-touch-callout:none;
   transition:scale .39s var(--spring),transform .42s var(--out),color .32s ease,background-color .32s ease,opacity .28s ease;
 }
-button:where(:active,[data-down]):enabled,.primary:active{scale:var(--press);transition-duration:.095s}
+button:where(:active,[data-down]):enabled{scale:var(--press);transition-duration:.095s}
 button:disabled{opacity:.27;cursor:default}
-button:focus-visible,.primary:focus-visible{outline:2px solid currentColor}
+button:focus-visible{outline:2px solid currentColor}
 svg{display:block;width:24px;height:24px;flex-shrink:0;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
 [hidden]{display:none!important}
 [inert]{pointer-events:none}
@@ -154,13 +154,11 @@ h2{font-size:1.36rem;font-weight:700;line-height:1.3;letter-spacing:-.04em}
 .marks i{width:6px;height:6px;background:var(--grip);border-radius:50%;transition:transform .36s var(--spring),background-color .3s;transform:scale(.82)}
 .marks i.on{background:var(--fg);transform:none}
 #message{position:fixed;top:78px;left:0;right:0;width:fit-content;margin:auto;border-radius:20px;max-width:92vw;font-size:.9rem;z-index:10;padding:12px 18px}
-.primary{width:100%;border-radius:26px;height:44px;font-size:.94rem;font-weight:700;color:var(--inv);background:var(--fg)}
 @media(hover:hover){
   .choice[aria-pressed=false]:hover{background-color:var(--tint)}
   #menuButton[aria-expanded=false]:hover i:first-child{transform:translateY(-7px)}
   #menuButton[aria-expanded=false]:hover i:last-child{transform:translateY(7px)}
   #play:hover{transform:scale(1.055)}
-  .primary:hover{opacity:.89}
 }
 @media(max-width:1100px){
   header:has(#menuButton[aria-expanded=true])+main{opacity:0;transform:scale(.96);pointer-events:none}
@@ -198,11 +196,6 @@ h2{font-size:1.36rem;font-weight:700;line-height:1.3;letter-spacing:-.04em}
 @media(prefers-reduced-motion:reduce){
  *,*:before,*:after{animation:none!important;transition:none!important}
 }
-@keyframes standby{0%,90%{opacity:0}100%{opacity:1}}
-#helpPreview{animation:standby 1.15s ease both;max-width:31rem;width:calc(100% - 34px);padding:28px;position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:11;border-radius:26px;text-align:center;background:var(--panel)}
-#helpPreview p{font-size:1rem;color:var(--mid);line-height:1.55;margin-top:12px}
-#helpPreview h2{font-size:1.55rem}
-#helpPreview a{margin-top:20px;align-items:center;justify-content:center;display:flex;text-decoration:none}
 </style>
 </head>
 <body>
@@ -215,11 +208,6 @@ h2{font-size:1.36rem;font-weight:700;line-height:1.3;letter-spacing:-.04em}
 <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
 </defs>
 </svg>
-<section id="helpPreview" class="frost">
-<h2>muar</h2>
-<p>If the preview is unresponsive, open the web player or download this file and open it in a browser.</p>
-<a class="primary" href="https://muar.ardentpond8192.chatgpt.site" target="_blank" rel="noopener noreferrer">Open player</a>
-</section>
 <div class="screen" id="app">
 <header>
   <span class="brand">muar</span>
@@ -1651,7 +1639,6 @@ function animate(){
 }
 updatePlay()
 refresh()
-$('helpPreview').hidden=true
 const wakeMesh=animate()
 
 </script>
