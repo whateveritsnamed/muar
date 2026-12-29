@@ -510,6 +510,7 @@ class Arrangement {
     const s=player.s
     this.styles=s.genre.map(i=>genres[i])
     this.colors=s.influence.map(i=>influences[i])
+    this.colorOffset=0
     this.seed=[s.mood,...s.genre,31,...s.influence].reduce((a,b)=>(Math.imul(a,31)+b)>>>0,s.seed)
     this.scale=this.sharedScale()
     // Choose a neighboring key on the circle of fifths, in the bass section's range.
@@ -529,7 +530,9 @@ class Arrangement {
   }
   edit(s){
     this.styles=s.genre.map(i=>genres[i])
+    const active=this.colors
     this.colors=s.influence.map(i=>influences[i])
+    this.invited=this.colors.find(c=>c.voice&&!active.includes(c))||this.invited
     this.rearrange=true
     this.edited=true
   }
@@ -579,7 +582,7 @@ class Arrangement {
       // Keep the soloist when possible and avoid putting two pianos in the same register.
       if(count===3&&this.lead===this.low)lead=this.low
       const family=id=>['grand','felt','piano'].includes(id)?'piano':id
-      const fit=(a,b)=>(b===this.lead?3:0)-(b.dance?1:0)-(family(chords(a))===family(solo(b))?4:0)
+      const fit=(a,b)=>(count<=4&&b===this.lead?3:0)-(b.dance?1:0)-(family(chords(a))===family(solo(b))?4:0)
       if(fit(lead,backing)>fit(backing,lead))[backing,lead]=[lead,backing]
     }
     this.backing=backing
@@ -587,11 +590,17 @@ class Arrangement {
     this.voice=solo(lead)
     this.keys=chords(backing)
     this.newKeys=!!keys&&keys!==this.keys
-    const turn=this.colors.length<=2?this.phrase*2+Math.floor(pair/2):this.phrase*4+pair
-    const color=offset=>this.colors[(turn+offset)%this.colors.length]
+    const size=this.colors.length
+    const turn=size<=2?this.phrase*2+Math.floor(pair/2):this.phrase*4+pair
+    if(this.invited){
+      const index=this.colors.indexOf(this.invited)
+      if(index>=0)this.colorOffset=(index+size-turn%size)%size
+      this.invited=null
+    }
+    const color=offset=>this.colors[(this.colorOffset+turn+offset)%size]
     this.melodyColor=color(0)
-    this.chordColor=color(this.colors.length>4?4+pair+bar%2:1)
-    this.drumColor=color(this.colors.length>8?8:2)
+    this.chordColor=color(size>4?bar%2?8:4:1)
+    this.drumColor=color(size>8?8:2)
   }
   random(){
     this.seed=(Math.imul(this.seed,1664525)+1013904223)>>>0
@@ -651,6 +660,7 @@ class Arrangement {
     this.answer=answer.length?answer:[4]
   }
   writeTheme(){
+    this.subject=[]
     const start=this.choose([0,2,4])
     const direction=this.choose([-1,1])
     const motions=[
@@ -893,9 +903,11 @@ class Arrangement {
       this.tone(layer,2,notes[0],.096,length,-.46,lag,.44)
       this.tone(layer,2,sustain&&clear?ninth:notes[2],.08,length,.46,lag+.04,.44)
     }
-    if(f.color&&!thin&&bar%2===0&&i===f.accents[(bar+this.version)%f.accents.length]){
+    const extra=bar%2===0||Math.floor(bar/2)<this.colors.length-8
+    if(f.color&&!thin&&extra&&i===f.accents[(bar+this.version)%f.accents.length]){
       const note=notes[(i+bar)%notes.length]
-      this.tone(f.color,2,note,.154,this.q*2.35,-.32,lag+.01,.19)
+      const voice=this.colors.length>4?f.voice:f.color
+      this.tone(voice,2,note<54?note+12:note,.146,this.q*2.35,-.32,lag+.01,.19)
     }
   }
   // The call returns in bars three and five. Let the final answer ring into the next phrase.
@@ -906,7 +918,7 @@ class Arrangement {
       const pickup=this.answer.find(i=>i>1&&i<6)
       return pickup?[pickup,8]:[0,6]
     }
-    if(bar===5&&this.player.s.density<.75&&!this.bridge)return []
+    if(bar===5&&this.player.s.density<.75&&!this.bridge&&!f.voice)return []
     const steps=(answer?this.answer:this.line).slice()
     if(this.bridge&&!answer&&steps.length>2)steps.splice(1,1)
     if(answer&&this.version===3&&steps.at(-1)<=10)return steps.map(n=>n+2)
@@ -916,6 +928,12 @@ class Arrangement {
       if(shifted!==undefined&&steps.length>1)steps[1]=shifted
     }
     if(this.version%2&&bar>=4&&steps.length>2)steps.pop()
+    if(steps.at(-1)===15){
+      if(steps.at(-2)<=12)steps[steps.length-1]=14
+      else steps.pop()
+    }
+    if(bar===6&&steps.length>3)steps.splice(-2,1)
+    if(bar===3&&steps.length>1&&steps[0]>2)steps[0]-=2
     return steps
   }
   leadNote(degree,bar,index,gap){
@@ -927,9 +945,13 @@ class Arrangement {
     const reverse=answer||bar===6&&this.part>=2
     const direction=reverse===this.bridge?1:-1
     const goal=answer?this.contour.at(-1):this.contour[0]
-    const target=index?this.barStart+direction*(this.contour[index]-this.contour[0]):null
-    const unison=index&&this.contour[index]===this.contour[index-1]
+    // Recall the intervals the soloist played after adapting the theme to the harmony.
+    const recall=!answer&&bar<6&&index<3&&this.subject[index]!==undefined
+    const interval=recall?this.subject[index]-this.subject[0]:this.contour[index]-this.contour[0]
+    const target=index?this.barStart+direction*interval:null
+    const unison=index===1&&!answer&&!ending&&!interval
     const root=this.pitch(degree,0)
+    const next=this.chords[(bar+1)%8]
     const scaleNotes=answer?null:this.melodyColor.degrees
     let best=Infinity,note
     for(let n=middle-4;n<=middle+4;n++){
@@ -946,17 +968,21 @@ class Arrangement {
       if(!chordTone&&(!index||ending||previous.passing))continue
       if(passing&&(gap>=4||distance!==1))continue
       if(extension&&distance>2)continue
-      const shape=index?Math.abs(n-target)*3:offset===(goal+7)%7?0:4
-      const register=Math.max(0,Math.abs(midi-center)-4)*2.8
-      const repeat=previous&&!distance?(bar===7&&!ending?30:unison?1:11):0
+      const shape=index?Math.abs(n-target)*(recall?4.6:3):offset===(goal+7)%7?0:4
+      const outside=Math.max(0,midi-74,54-midi,Math.abs(midi-center)-8)
+      const register=Math.max(0,Math.abs(midi-center)-4)*3.2+outside*45
+      const repeat=previous&&!distance?(bar===7&&!ending?30:unison?1:ending?21:15):0
       const resolve=previous?.passing&&distance!==1?20:0
-      const clash=this.voicing.some(pitch=>Math.abs(pitch-midi)%12===1)?(gap>=4?42:12):0
+      const clash=this.voicing.some(pitch=>Math.abs(pitch-midi)%12===1)?(gap>=4?62:17):0
       const color=scaleNotes&&!scaleNotes.includes(n%7)?6:0
-      const backtrack=n!==previous?.from?0:previous.before===previous.n?12:distance>1?5:0
-      let cost=shape+register+repeat+resolve+clash+color+backtrack+jump*.56
+      const backtrack=n!==previous?.from?0:previous.before===previous.n?86:distance>1?6:1
+      let cost=shape+register+repeat+resolve+clash+color+backtrack+jump*.82
+      if(index&&distance===1)cost-=1.4
+      if(ending&&gap<5&&[0,2,4].includes((n-next+28)%7))cost-=3
+      if(!bar&&recall&&!this.bridge)cost+=Math.abs(n-this.subject[index])*4
       if(bar>=6){
         const home=Math.abs(midi-this.firstNote)
-        cost+=bar===7?home*(ending?6:3)+Math.max(0,home-5)*20:Math.max(0,home-3)*(ending?6:1.6)
+        cost+=bar===7?home*(ending?6:3)+Math.max(0,home-5)*120:Math.max(0,home-4)*(ending?33:4)
       }
       if(ending&&answer&&offset===0)cost-=2
       if(cost<best){
@@ -966,6 +992,7 @@ class Arrangement {
     }
     if(!index)this.barStart=note.n
     if(!bar&&!index)this.firstNote=note.midi
+    if(!bar&&!this.bridge&&this.subject.length===index)this.subject.push(note.n)
     this.lastNote=note
     return note
   }
@@ -989,6 +1016,7 @@ class Arrangement {
       if(!bar&&!this.player.s.evolution){
         if(this.edited)this.pickup=this.lastNote
         this.lastNote=this.pickup
+        this.subject=[]
         this.edited=false
       }
       this.steps=this.melodySteps(bar)
@@ -1013,7 +1041,7 @@ class Arrangement {
     const length=span*(connected?(ending? .82:.95):ending? .79:.88)
     const strength=!index? .45:accent? .425:ending? .36:.38
     const lift=1+.13*Math.sin(Math.PI*i/16)
-    const gain=strength*lift*(answer? .87:1)*(bar===4?1.09:bar===7? .9:1)
+    const gain=strength*lift*(answer? .9:1)*(bar===4?1.09:bar===7? .94:1)
     const pan=useColor?-.22:.23
     const ornament=useColor&&!answer&&!index&&length>.36?f.ornament:null
     let start=0
@@ -1043,7 +1071,8 @@ class Arrangement {
     this.q=15/p.bpm
     const degree=this.chords[bar],next=this.chords[(bar+1)%8]
     if(!i)this.assignParts(bar)
-    const lag=this.random()*.006+this.q*this.swing(i)
+    const settle=this.kit.quiet&&bar%2? .025*Math.sin(Math.PI*i/16):0
+    const lag=this.random()*.006+this.q*this.swing(i)+settle
     const fill=bar===7&&this.version%2===1
     const ending=duration&&bar===7&&this.progress+this.q*(16-i+64)/duration>=1
     const thin=ending&&i>=8||this.form===2&&bar===3&&i>=12

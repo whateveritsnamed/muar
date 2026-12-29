@@ -22,7 +22,7 @@ On your first visit, the player opens on **Focus** with **Classical**, **Neutral
 
 **Genre** sets the groove and instruments. Choose one or more of Electronic, House, Techno, Hip-Hop, Lo-Fi, Jazz, Classical, Rock, Ambient and Cinematic. The selected genres share one tempo. The drums and bass keep a steady groove while other instruments take turns playing the chords and melody. The last genre stays checked until you add another.
 
-**Influence** changes the scale, instrumental colors, ornaments and rhythmic accents. Combine Italian, Greek, Spanish, French, Japanese, Brazilian, Arabic, Indian, Nordic and West African influences. The player chooses a scale from the selection that fits the others most closely. All parts use that scale. Choose **Neutral** to clear the influences and let the player choose between major, natural minor and Dorian.
+**Influence** changes the scale, instrumental colors, ornaments and rhythmic accents. Combine Italian, Greek, Spanish, French, Japanese, Brazilian, Arabic, Indian, Nordic and West African influences. The player chooses a scale from the selection that fits the others most closely. All parts use that scale. A newly added influence gets the next guest part. Larger selections also share the accompaniment so you can hear them with **Evolution** off. Choose **Neutral** to clear the influences and let the player choose between major, natural minor and Dorian.
 
 The influences are musical interpretations. Some sounds, including the accordion and sitar, use recordings of those instruments. Others combine a related instrument with synthesized resonances. For example, the Japanese plucked sound uses a recording of a Vietnamese đàn tranh as its starting point.
 
@@ -41,7 +41,7 @@ Try **Hip-Hop** with **Jazz** and uncheck **Classical**. Add **Italian** and **G
 | Normal | About 5 minutes |
 | Fast | About 2½ minutes |
 
-With evolution on, the theme develops in eight-bar phrases. The third phrase shifts the harmony and turns the melody in the opposite direction. The fourth brings the theme back. In a mix of genres, the bass player can change every two phrases and the drum kit every four. With **Normal**, the lead and backing instruments within a genre change every 10 to 15 minutes.
+With evolution on, the theme develops in eight-bar phrases. The player remembers the opening intervals and adapts them to the chords that follow. The third phrase shifts the harmony and turns the melody in the opposite direction. The fourth brings the theme back. In a mix of genres, the bass player can change every two phrases and the drum kit every four. With **Normal**, the lead and backing instruments within a genre change every 10 to 15 minutes.
 
 ## Controls
 

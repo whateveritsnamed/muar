@@ -68,9 +68,32 @@ function checkPhrasing(){
       phrase.push({step:i%128,pitch,hold:lead.release})
     }
     assert.ok(phrases[0].some(n=>n.hold>4*p.fs*15/p.bpm),genres[g].name+' has no sustained notes')
+    assert.ok(phrases[0].every(n=>n.pitch>=52&&n.pitch<=76))
     assert.deepEqual(phrases[0],phrases[1],'Evolution Off changed the melody')
   }
   console.log('Melodic intervals, sustained notes and repeated phrases verified across 1,500 arrangements.')
+}
+function checkMixedLoops(){
+  const all=genres.map((_,i)=>i),colors=all.map(i=>i+1)
+  for(const style of [[0,3,4,5,6,7,9],[0,2,4,5,7,8,9],[6,8],all]){
+    const p=new Muar(44100,bank,config(0,style,colors,0))
+    const parts=[[],[]],heard=new Set()
+    let last
+    for(let i=0;i<256;i++){
+      checkStep(p)
+      const {lastNote}=p.score
+      if(lastNote&&last)assert.ok(Math.abs(lastNote.midi-last.midi)<=6)
+      last=lastNote
+      for(const v of p.voices){
+        if(v.kind<1||v.kind>3)continue
+        parts[i>>7].push([i%128,v.id,v.note])
+        heard.add(v.id)
+      }
+    }
+    assert.ok(parts[0].length===parts[1].length&&parts[0].every((v,i)=>v.join()===parts[1][i].join()))
+    for(const id of colors)assert.ok(heard.has(influences[id].voice),influences[id].name+' missing in Off')
+  }
+  console.log('Large ensembles repeat their parts and feature every influence with evolution off.')
 }
 function combinations(values,offset=0){
   const ids=values.map((_,i)=>i).slice(offset)
@@ -373,6 +396,7 @@ function checkLiveEdits(){
   assert.ok(score.progress>progress)
   assert.deepEqual(score.scale,influences[3].scale)
   assert.equal(score.kit,genres[4])
+  assert.equal(score.melodyColor,influences[3])
   p.update(config(0,6))
   while(p.tick<65)checkStep(p)
   assert.equal(score.scale,scale)
@@ -388,6 +412,13 @@ function checkLiveEdits(){
     note=score.lastNote
   }
   assert.equal(p.tick,577)
+  const trio=new Muar(44100,bank,config(2,[4,5],[1,2]))
+  while(trio.tick<19)checkStep(trio)
+  const subject=trio.score.subject.slice()
+  trio.update(config(2,[4,5],[1,2,9]))
+  while(trio.tick<=32)checkStep(trio)
+  assert.equal(trio.score.melodyColor,influences[9])
+  assert.deepEqual(trio.score.subject,subject)
   console.log('Live edits keep the transport, tonal center, theme and compatible notes.')
 }
 function checkTracks(){
@@ -574,6 +605,7 @@ function checkWorklet(){
 }
 checkCombinations()
 checkPhrasing()
+checkMixedLoops()
 checkHarmony(process.argv.includes('--sweep'))
 checkInstruments()
 checkBlends()
