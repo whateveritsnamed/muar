@@ -609,6 +609,23 @@ function checkWorklet(){
     assert.ok(left.every(Number.isFinite)&&right.every(Number.isFinite))
   }
   assert.deepEqual(worklet.player.s.genre,[7])
+  const player=worklet.player,score=player.score
+  for(const [styles,colors] of [[[5,7],[5,9]],[[5,6,7],[4,5,9]],[[6,8],[4,9]],[[6],[0]]]){
+    const target=config(3,styles,colors)
+    worklet.port.onmessage({data:target})
+    let energy=0
+    const end=player.tick+24
+    for(let block=0;block<2400&&player.tick<end;block++){
+      assert.equal(worklet.process([],[[left,right]]),true)
+      for(let j=0;j<left.length;j++)energy+=left[j]**2+right[j]**2
+    }
+    assert.ok(Number.isFinite(energy)&&energy>0)
+    assert.equal(player.score,score)
+    assert.equal(player.tick,end)
+    assert.deepEqual(player.s.genre,styles)
+    assert.deepEqual(player.s.influence,colors)
+    assert.ok(styles.includes(genres.findIndex(g=>g.name===score.kit.name)))
+  }
   const {phase,accent}=meter.update(.033,3,true,120)
   assert.ok(accent>0&&phase>0)
   const render=meshRenderer(0)
