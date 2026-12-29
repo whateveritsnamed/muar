@@ -20,9 +20,11 @@ On your first visit, the player opens on **Focus** with **House**, **Neutral** a
 
 ## Genres and influences
 
-**Genre** sets the groove and instruments. Choose one or more of Electronic, House, Techno, Hip-Hop, Lo-Fi, Jazz, Classical, Rock, Ambient and Cinematic. The selected genres share a tempo and trade parts every two bars. The last genre stays checked until you add another.
+**Genre** sets the groove and instruments. Choose one or more of Electronic, House, Techno, Hip-Hop, Lo-Fi, Jazz, Classical, Rock, Ambient and Cinematic. The selected genres share one tempo. The drums and bass keep a steady groove while other instruments take turns playing the chords and melody. The last genre stays checked until you add another.
 
-**Influence** changes the scale, instrumental colors, ornaments and rhythmic accents. Combine Italian, Greek, Spanish, French, Japanese, Brazilian, Arabic, Indian, Nordic and West African influences. Choose **Neutral** to clear them. These are musical interpretations that combine recorded instruments with synthesized sounds.
+**Influence** changes the scale, instrumental colors, ornaments and rhythmic accents. Combine Italian, Greek, Spanish, French, Japanese, Brazilian, Arabic, Indian, Nordic and West African influences. The player chooses a scale from the selection that fits the others most closely. All parts use that scale. Choose **Neutral** to clear the influences and let the player choose between major, natural minor and Dorian.
+
+The influences are musical interpretations. Several instruments combine the attack of a recorded guitar, harp or woodwind with synthesized resonances.
 
 Both lists stay open while you mix. Tap a checked option to remove it. Tap the same menu row again to return to the mixer. Changes take effect on the next beat during playback. Switching moods keeps your genres and influences.
 
@@ -39,7 +41,7 @@ Try **Hip-Hop** with **Jazz** and uncheck **House**. Add **Italian** and **Greek
 | Normal | About 5 minutes |
 | Fast | About 2½ minutes |
 
-With **Normal**, small rhythmic and melodic variations appear every eight bars. The bass and backing parts change about every minute or two. Instrument choices change every 10 to 15 minutes, with a larger change in the arrangement about every 25 minutes.
+With evolution on, the theme develops in eight-bar phrases. The third phrase shifts the harmony and turns the melody in the opposite direction. The fourth brings the theme back. In a mix of genres, the bass player can change every two phrases and the drum kit every four. With **Normal**, the lead and backing instruments within a genre change every 10 to 15 minutes.
 
 ## Controls
 
@@ -65,7 +67,7 @@ On devices with Media Session support, the previous and next track controls swit
 
 On the first press of **Play**, `unpack` decodes the samples in `BANK` and `buildInstruments` creates the synthesized voices and guitar overdrive. For instruments with several recorded notes, the sampler picks the closest pitch and transposes it using the measured tuning of that recording.
 
-`Arrangement` writes eight-bar phrases, keeps a short history of motifs and chord progressions and assigns instruments to each part. It plans rests before setting note lengths and chooses nearby pitches so the melody can move smoothly between chords.
+`Arrangement` writes eight-bar phrases and keeps a short history of motifs and chord progressions. It chooses chords that fit the scale and moves individual notes as little as possible between chords. The melody alternates a recurring idea with shorter answers, leaving room for passing notes, sustained notes and rests.
 
 `Muar` sequences the notes on the audio clock and mixes six parts in stereo. `initialize` connects the engine to Web Audio through an `AudioWorkletNode`. If the worklet cannot start, it calls `createScriptProcessor` instead.
 
@@ -83,6 +85,8 @@ The following recordings are dedicated to the public domain under [CC0 1.0](http
 ## Verification
 
 Run `node tests/music.js` to check the audio engine, melodic phrasing, stereo width, sample selection and tuning, combinations, transitions, saved settings, evolution timing and mesh response without a browser or external packages.
+
+Run `node tests/music.js --sweep` for a longer check of all 5,237,760 combinations of mood, genres and influences. It checks the notes and instrument assignments in one eight-bar phrase per selection. The regular run samples 5,120 selections for this check.
 
 Open [index.html](index.html) and play **Focus** with only **House** selected. Set the tempo to 120 BPM and turn **Bass** off. Add **Jazz**, select two influences and set **Evolution** to **Fast**. Switch to **Night** and reload. Check that playback is paused and all four selections are restored.
 

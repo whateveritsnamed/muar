@@ -63,7 +63,7 @@ function checkPhrasing(){
       if(!lead)continue
       const pitch=Math.round(lead.buf.root+12*Math.log2(lead.ratio*p.fs/lead.buf.rate))
       const phrase=phrases[Math.floor(i/128)]
-      const previous=phrase.at(-1)
+      const previous=phrase.at(-1)??phrases[0].at(-1)
       if(previous)assert.ok(Math.abs(previous.pitch-pitch)<=6,genres[g].name+' octave jump')
       phrase.push({step:i%128,pitch,hold:lead.release})
     }
@@ -71,6 +71,52 @@ function checkPhrasing(){
     assert.deepEqual(phrases[0],phrases[1],'Evolution Off changed the melody')
   }
   console.log('Melodic intervals, sustained notes and repeated phrases verified across 1,500 arrangements.')
+}
+function combinations(values,offset=0){
+  const ids=values.map((_,i)=>i).slice(offset)
+  return Array.from({length:1<<ids.length},(_,mask)=>ids.filter((id,j)=>mask&(1<<j)))
+}
+function checkHarmony(full){
+  const styles=combinations(genres).slice(1),colors=combinations(influences,1)
+  colors[0]=[0]
+  const p=new Muar(44100,bank,config(0,0))
+  let count=0
+  for(let m=0;m<moods.length;m++){
+    const mixes=styles.map(ids=>config(m,ids))
+    for(let i=0;i<colors.length;i++){
+      const influence=colors[i],selections=full?mixes:[mixes[i%mixes.length]]
+      for(const mix of selections){
+        p.voices.length=0
+        p.update({...mix,influence,seed:++count*7919,paused:true})
+        const {scale,progressions,kit,low}=p.score
+        assert.ok(influence[0]?influence.some(id=>influences[id].scale===scale):influences[0].modes.includes(scale))
+        assert.ok(progressions.length>4)
+        const heard=new Set()
+        let last,notes=0
+        for(let step=0;step<128;step++){
+          checkStep(p)
+          const song=p.score
+          if(step%16===0){
+            assert.equal(song.kit,kit)
+            assert.equal(song.low,low)
+            for(const g of [kit,low,song.backing,song.lead])heard.add(g)
+            const degree=song.chords[step/16],root=song.pitch(degree,0)
+            assert.ok([3,4].includes(song.pitch(degree+2,0)-root))
+            assert.equal(song.pitch(degree+4,0)-root,7)
+            assert.ok(song.voicing.every((n,j,a)=>!j||n-a[j-1]>=2))
+          }
+          if(song.lastNote===last)continue
+          if(last)assert.ok(Math.abs(song.lastNote.midi-last.midi)<=6)
+          last=song.lastNote
+          notes++
+        }
+        assert.ok(notes>=8)
+        assert.ok(mix.genre.every(id=>heard.has(genres[id])))
+      }
+    }
+    if(full)console.log(moods[m].name+' complete.')
+  }
+  console.log('Common scales, chords, melodic motion and band assignments verified for '+count+' selections.')
 }
 function checkInstruments(){
   for(const id of ['keys','tines','haze','pulse','silk']){
@@ -117,8 +163,11 @@ function checkBlends(){
     const s=config(2,styles,colors),p=new Muar(44100,bank,s)
     assert.equal(s.levels[0]===0,styles.every(i=>genres[i].quiet))
     const usedStyles=new Set(),usedColors=new Set(),heard=new Set()
+    const theme=p.score.chords
     for(let i=0;i<128*4;i++){
       checkStep(p)
+      if(i===256)assert.notDeepEqual(p.score.chords,theme)
+      if(i===384)assert.deepEqual(p.score.chords,theme)
       const {kit,low,backing,lead,melodyColor,chordColor,drumColor}=p.score
       for(const style of [kit,low,backing,lead])usedStyles.add(genres.indexOf(style))
       for(const color of [melodyColor,chordColor,drumColor])usedColors.add(influences.indexOf(color))
@@ -309,6 +358,7 @@ function checkWorklet(){
 }
 checkCombinations()
 checkPhrasing()
+checkHarmony(process.argv.includes('--sweep'))
 checkInstruments()
 checkBlends()
 checkEvolution()
