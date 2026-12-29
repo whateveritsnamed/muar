@@ -908,22 +908,45 @@ class Arrangement {
     return voicing
   }
   pianoFigure(i,bar,lag){
-    const figures=[
-      [0,1,2,1,0,null,2,null],
-      [0,null,2,1,2,null,1,null],
-      [0,2,1,null,0,1,2,1],
-      [0,null,null,2,null,1,null,null]
-    ]
-    const choice=bar===3||bar===7?3:(this.figure+this.part+bar%2)%3
-    const note=figures[choice][i/2]
+    if(!i){
+      const figures=[
+        [0,1,2,null,null,1,2,null],
+        [0,null,2,1,0,null,null,null],
+        [0,null,1,null,null,2,1,null],
+        [0,null,null,null,null,1,null,null],
+        [0,1,2,3,null,2,1,null]
+      ]
+      const cadence=bar===3||bar===7
+      const turn=(this.figure+this.part+bar%2+Math.floor(bar/4))%3
+      this.pattern=figures[!this.steps.length?4:cadence?3:turn]
+    }
+    const note=this.pattern[i/2]
     if(note==null||bar===7&&i>8)return
-    const accent=i===0||i===8
-    const velocity=(accent? .263:.179)*(bar%2? .91:1)
-    const hold=this.q*Math.min(16-i,accent?7.2:4.7)
-    this.tone(this.keys,2,this.voicing[note],velocity,hold,-.36+note*.13,lag,.31)
-    if(choice===3&&!i){
-      this.tone(this.keys,2,this.voicing[1],.154,hold,-.13,lag+.032,.38)
-      this.tone(this.keys,2,this.voicing[2],.173,hold,.04,lag+.054,.38)
+    const midi=note===3?this.voicing[0]+12:this.voicing[note]
+    const together=this.steps.includes(i)
+    const touch=note===3? .274:!i? .244:!this.steps.length? .226:note===2? .204:.173
+    const velocity=touch*(together? .81:1)*(bar%2? .93:1)
+    const hold=this.q*Math.min(15.7-i,!i?10.3:note===2?6.6:5.2)
+    const lean=note===2? .019:note===1? .006:0
+    this.tone(this.keys,2,midi,velocity,hold,-.36+note*.13,lag+lean,.235)
+    if((bar===3||bar===7)&&!i){
+      this.tone(this.keys,2,this.voicing[1],.146,hold,-.13,lag+.032,.32)
+      this.tone(this.keys,2,this.voicing[2],.169,hold,.04,lag+.061,.32)
+    }
+  }
+  guitar(i,bar,lag){
+    const notes=this.voicing,up=i%4!==0
+    const mute=up&&(i===3||i===10||bar%4===3)
+    const open=bar%4===3&&i===8
+    if(bar%4===3&&i>8)return
+    const count=up?2:notes.length
+    const touch=(mute? .083:up? .109:.126)*(this.steps.includes(i)? .85:1)
+    const length=this.q*(open?6.8:mute? .84:up?1.64:2.68)
+    const roll=up? .007:.011
+    for(let j=0;j<count;j++){
+      const index=up?notes.length-1-j:j
+      const gain=touch*(1-j*.1)
+      this.tone(this.keys,2,notes[index],gain,length,-.42+.128*index,lag+j*roll,mute? .043:.126)
     }
   }
   accompany(i,bar,lag,sustain){
@@ -937,19 +960,23 @@ class Arrangement {
     if(!pattern.includes(i)||sustain&&i===pattern[1])return
     if((jazz&&i===12||rock&&i===10||name==='Lo-Fi'&&i===6)&&bar%2===0)return
     if(bar===7&&i>=12&&!g.dance)return
+    if(rock)return this.guitar(i,bar,lag)
     const notes=this.voicing
-    const gain=long? .164:rock? .113:name==='Techno'? .114:jazz? .138:.155
-    const steps=long?16/pattern.length-.5:sustain&&i===pattern[0]?7.6:rock?2.45:jazz?i>=10?1.6:4.8:!i?5.4:3.25
-    const touch=gain*(!i?1:i<8? .69:.83)*(bar%2?1.06:.92)
-    const roll=rock? .004:long? .028:.012
+    const together=this.steps.includes(i)&&!g.dance
+    const gain=long? .164:name==='Techno'? .114:jazz? .165:.155
+    const steps=long?16/pattern.length-.5:sustain&&i===pattern[0]?7.6:jazz?i>=10?1.6:4.8:!i?5.4:3.25
+    const touch=gain*(!i?1:i<8? .69:.83)*(bar%2?1.06:.92)*(together? .86:1)
+    const roll=long? .028:jazz? .009:.012
     for(let j=0;j<notes.length;j++){
       const tied=this.keys==='strings'&&(j===0||j===notes.length-1)
       if(tied&&i)continue
-      const pan=(j/(notes.length-1)-.5)*1.37
-      const strum=(rock&&i%4?notes.length-1-j:j)*roll+this.random()*.006
-      const duration=tied?15.7:steps
-      const tail=long?Math.min(.5,this.q*2.7):rock? .11:.29
-      this.tone(this.keys,2,notes[j],touch,this.q*duration,pan,lag+strum,tail)
+      if(jazz&&notes.length===4&&j===(together?3:i?0:-1))continue
+      const pan=(j/(notes.length-1)-.5)*(jazz? .72:1.37)-(jazz? .22:0)
+      const strum=(jazz&&i>=8?notes.length-1-j:j)*roll+this.random()*.006
+      const duration=tied?15.7:jazz&&together?steps*.64:steps
+      const tail=long?Math.min(.5,this.q*2.7):jazz&&i>=10? .12:.29
+      const weight=jazz&&j===notes.length-1?1.12:1
+      this.tone(this.keys,2,notes[j],touch*weight,this.q*duration,pan,lag+strum,tail)
     }
   }
   harmony(i,bar,degree,lag,thin){
@@ -963,7 +990,8 @@ class Arrangement {
     const change=!bar||degree!==this.chords[bar-1]
     const sustain=g.dance&&change
     if(!thin)this.accompany(i,bar,lag,sustain)
-    if(i===0&&change&&this.keys!=='strings'&&(sustain||this.part%2||this.form===1||classical||name==='Cinematic')){
+    const cushion=sustain||this.part%2||this.form===1||classical||name==='Cinematic'
+    if(!i&&change&&this.keys!=='strings'&&cushion&&!(classical&&(bar===4||bar===5))){
       const layer=g.dance&&name!=='House'?'silk':'strings'
       const length=this.q*(this.chords[bar+1]===degree?29:14)
       const second=this.pitch(degree+1,2)
@@ -1088,7 +1116,6 @@ class Arrangement {
         this.subject=[]
         this.edited=false
       }
-      this.steps=this.melodySteps(bar)
       this.replyAt=null
       if(f.voice&&bar%2&&bar!==5&&this.voice!==f.voice){
         this.replyAt=bar===7?this.steps[0]:this.steps.at(-1)
@@ -1141,7 +1168,10 @@ class Arrangement {
     const swell=this.arc[bar]+(this.arc[bar+1]-this.arc[bar])*i/16
     this.expression=swell*(this.bridge&&bar<2? .89:1)
     const degree=this.chords[bar],next=this.chords[(bar+1)%8]
-    if(!i)this.assignParts(bar)
+    if(!i){
+      this.assignParts(bar)
+      this.steps=this.melodySteps(bar)
+    }
     const beat=i>>2
     const elapsed=this.q*(1+this.flex*(this.timing[beat+1]-this.timing[beat])*.25)
     const lag=this.random()*.006+this.q*this.swing(i)
@@ -1270,10 +1300,21 @@ class Muar {
   hit(id,kind,pitch,level,hold=1.6,release=.02,attack=.001,pan=0,freq=20000,send=0,echo=0,lag=0,slide=0,offset=0,take=id) {
     const b=this.recording(take,pitch),f=this.fs
     const ratio=b.rate/f*Math.pow(2,(pitch-(b.root||0))/12)
+    const note=Math.round(pitch),delay=Math.floor(lag*f)
+    // A second strike damps the previous vibration of this key or string.
+    if(['grand','piano','felt','drive','electric','nylon'].includes(id)){
+      for(const v of this.voices){
+        if(v.kind!==kind||v.id!==id||v.note!==note||v.age<0||v.fading)continue
+        const onset=v.age+delay
+        if(v.release<=onset)continue
+        v.release=onset
+        v.tail=Math.min(v.tail,.064*f)
+      }
+    }
     this.voices.push({
       band:kind===0&&!['soft','hard','kick','liveKick'].includes(id)?4:kind,
       duck:kind===1? .93:kind===2? .62:kind===3? .34:0,
-      fading:0,fadeRate:0,id,buf:b,kind,note:Math.round(pitch),pos:offset*b.rate,age:-Math.floor(lag*f),ratio,
+      fading:0,fadeRate:0,id,buf:b,kind,note,pos:offset*b.rate,age:-delay,ratio,
       l:level*Math.sqrt(1-pan),r:level*Math.sqrt(1+pan),
       attack:Math.max(1,attack*f),release:hold*f,tail:release*f,slide,
       swell:hold>.34&&['violin','sax','reed','flute','cello','strings','horn','accordion'].includes(id),

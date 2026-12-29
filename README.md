@@ -75,6 +75,8 @@ The acoustic kit cycles through separate recordings of the same strokes. The pla
 
 When you select influences, a second instrument can answer the lead on held notes, take a two-bar solo and hand the theme back. Strings and winds can join nearby notes in a single bow or breath by crossfading into the sustained part of the next recording.
 
+The accompaniment follows the soloist's phrasing. Classical piano can fill a rest with a rising and falling arpeggio. Jazz piano leaves more space in its voicings when the lead comes in. Rock guitar alternates full downstrokes with lighter upstrokes and lets a chord ring at the end of a phrase.
+
 `Muar` sequences the notes on the audio clock and mixes six parts in stereo. Short reflections give the ensemble width while the bass stays centered. When a scale changes, notes shared by both scales can keep ringing. Starting a new piece fades the previous notes and echoes while the room sound decays naturally.
 
 `initialize` connects the engine to Web Audio through an `AudioWorkletNode`. If the worklet cannot start, it calls `createScriptProcessor` instead.

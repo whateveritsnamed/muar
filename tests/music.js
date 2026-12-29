@@ -369,6 +369,43 @@ function checkRhythm(){
   }
   console.log('Drum takes, shared phrasing and downbeats verified from 60 to 180 BPM.')
 }
+function checkAccompaniment(){
+  const piano=new Muar(48000,bank,config(0,6))
+  const phrases=Array.from({length:8},()=>[])
+  for(let i=0;i<128;i++){
+    checkStep(piano)
+    for(const v of piano.voices){
+      if(v.kind!==2||v.id!=='grand')continue
+      assert.ok(piano.score.voicing.some(m=>(v.note-m)%12===0))
+      phrases[i>>4].push([i%16,v.note])
+    }
+  }
+  assert.ok(phrases[5].length>phrases[7].length)
+  assert.equal(phrases[5][3][1]-phrases[5][0][1],12,'Piano failed to fill the rest')
+  piano.voices.length=0
+  piano.hit('grand',2,56,.3,2,.21)
+  piano.hit('grand',2,60,.3,2,.21)
+  const [held,repeated]=piano.voices
+  repeated.age=held.age=12000
+  piano.hit('grand',2,60.01,.3,1,.12,.004,0,8000,0,0,.01)
+  assert.equal(held.release,piano.fs*2)
+  assert.equal(repeated.release,repeated.age+480)
+  assert.ok(repeated.tail<piano.fs*.1)
+  const rock=new Muar(44100,bank,config(2,7))
+  let muted=0,ringing=0
+  for(let i=0;i<128;i++){
+    checkStep(rock)
+    const chord=rock.voices.filter(v=>v.kind===2&&v.id==='drive')
+    if(!chord.length)continue
+    const up=i%4!==0
+    assert.equal(chord.length,up?2:3)
+    assert.equal(chord[0].note>chord[1].note,up)
+    if(chord[0].release<rock.fs*rock.score.q)muted++
+    if(chord[0].release>rock.fs*rock.score.q*6)ringing++
+  }
+  assert.ok(muted&&ringing)
+  console.log('Piano responses, repeated keys and guitar strokes verified.')
+}
 function checkBass(){
   const articulations=new Set()
   for(let g=0;g<genres.length;g++){
@@ -710,6 +747,7 @@ checkBlends()
 checkDuets()
 checkHandoffs()
 checkRhythm()
+checkAccompaniment()
 checkBass()
 checkEvolution()
 checkUpdates()
