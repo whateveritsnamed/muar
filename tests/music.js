@@ -152,6 +152,32 @@ function powerAt(samples,rate,midi){
   return real*real+imaginary*imaginary
 }
 function checkInstruments(){
+  const ramp=new Uint8Array(65)
+  ramp[0]=96
+  ramp[1]=1
+  ramp[33]=254
+  const fixture=unpack({ramp:[24000,1,'delta',btoa(String.fromCharCode(...ramp))]})
+  assert.equal(fixture.ramp.L.length,64)
+  assert.equal(fixture.ramp.L[31],32/1024)
+  assert.equal(fixture.ramp.L[63],0)
+  const takes=new Set()
+  for(const [m,g,bpm] of [[0,6,84],[3,6,180],[0,5,72],[2,5,180]]){
+    const p=new Muar(48000,bank,{...config(m,g),bpm})
+    for(let i=0;i<512;i++){
+      checkStep(p)
+      for(const v of p.voices){
+        if(!['violin','sax','grand'].includes(v.id))continue
+        const family=Object.keys(bank).find(id=>Array.isArray(bank[id])&&bank[id].includes(v.buf))
+        assert.ok(family.startsWith(v.id))
+        assert.ok(v.pos<v.buf.L.length)
+        if(family.endsWith('Short'))assert.ok(v.release<.26*p.fs)
+        takes.add(family)
+      }
+    }
+  }
+  for(const id of ['grand','grandDry','grandAccent','violin','violinSoft','violinShort','sax','saxShort','saxVibrato']){
+    assert.ok(takes.has(id),id+' was never played')
+  }
   for(const [g,id] of [[0,'reed'],[2,'grand']]){
     const p=new Muar(44100,bank,config(2,g))
     let attacks=0
@@ -182,11 +208,16 @@ function checkInstruments(){
         assert.ok(center>powerAt(L,rate,root-.1)&&center>powerAt(L,rate,root+.1))
         continue
       }
-      const period=Math.round(rate/(440*2**((root-69)/12)))
+      const period=rate/(440*2**((root-69)/12))
+      const shift=Math.floor(period),fraction=period-shift
       let energy=0,error=0
-      for(let i=rate/4;i<rate/2;i++){
+      // Staccato recordings have already decayed at the sustained-note measurement window.
+      const short=id.endsWith('Short')
+      const begin=short?rate*.06:rate/4,end=short?rate*.137:rate/2
+      for(let i=begin;i<end;i++){
         energy+=L[i]**2
-        error+=(L[i]-L[i-period])**2
+        const previous=L[i-shift]*(1-fraction)+L[i-shift-1]*fraction
+        error+=(L[i]-previous)**2
       }
       // Real strings have vibrato and pick noise, especially on the double bass.
       assert.ok(energy>0&&error<energy*(id==='upright'? .25:.08),id+' recording is out of tune')
