@@ -238,6 +238,32 @@ function checkUpdates(){
   assert.equal(p.target[0]+p.target[4],0)
   assert.equal(p.bpm,p.s.bpm)
 }
+function checkTails(){
+  const rate=48000,p=new Muar(rate,bank,config(1,8))
+  const left=new Float32Array(128),right=new Float32Array(128)
+  let mid=0,side=0
+  for(let block=0;block<500;block++){
+    p.render(left,right)
+    for(let i=0;i<left.length;i++){
+      mid+=(left[i]+right[i])**2
+      side+=(left[i]-right[i])**2
+    }
+  }
+  assert.ok(side>mid*.01&&side<mid,'The ensemble should retain a center and stereo width')
+  const old=p.voices.filter(v=>v.kind!==5)
+  assert.ok(old.length)
+  p.hit('piano',3,65,.4,.7,.1,.005,0,6000,0,0,2)
+  const scheduled=p.voices.at(-1)
+  p.update(config(3,2))
+  for(let block=0;p.pending&&block<400;block++)p.render(left,right)
+  assert.equal(p.pending,null)
+  assert.ok(!p.voices.includes(scheduled))
+  assert.ok(p.voices.some(v=>old.includes(v)&&v.fading>0))
+  for(let block=0;block<70;block++)p.render(left,right)
+  assert.ok(!p.voices.some(v=>old.includes(v)))
+  assert.equal(p.voices.filter(v=>v.kind===5).length,1)
+  console.log('Stereo ensemble, overlapping releases and cancellation of pending notes verified.')
+}
 function checkSettings(){
   const data=new Map()
   const storage={
@@ -363,6 +389,7 @@ checkInstruments()
 checkBlends()
 checkEvolution()
 checkUpdates()
+checkTails()
 checkSettings()
 checkMeshIntro()
 checkWorklet()

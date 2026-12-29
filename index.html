@@ -629,7 +629,7 @@ class Arrangement {
     const filter=id==='bass2'?265:id==='bass0'?490:id==='pulse'?1800:name==='Lo-Fi'?2600:name==='Ambient'?3400:8400
     const cutoff=filter*(.52+.48*p.s.density)*(.68+.49*this.random())
     const detune=(this.random()-.5)*(name==='Lo-Fi'? .19:.046)
-    const send=kind===1? .018:kind===2? .32:.43
+    const send=kind===1? .026:kind===2? .44:.54
     const echo=kind===3?(this.lead.dance? .25:.06):.014
     const touch=kind===3?Math.min(1,2**((67-midi)/18))*(this.lead.dance?1.18:1.32):1
     const body=p.bank[id].body
@@ -739,7 +739,7 @@ class Arrangement {
     const accent=i===0||i===8
     const velocity=(accent? .31:.22)*(bar%2?1.12:1)
     const hold=this.q*(accent?5.8:3.4)
-    this.tone(this.keys,2,this.voicing[note],velocity,hold,-.22+note*.08,lag,.32)
+    this.tone(this.keys,2,this.voicing[note],velocity,hold,-.36+note*.13,lag,.32)
     if(i===8&&bar%2)this.tone(this.keys,2,this.voicing[(note+1)%3],.19,hold,.08,lag+.025,.35)
   }
   accompany(i,bar,lag,sustain){
@@ -759,7 +759,7 @@ class Arrangement {
     const touch=gain*(!i?1:i<8? .69:.83)*(bar%2?1.06:.92)
     const roll=rock? .004:long? .028:.012
     for(let j=0;j<notes.length;j++){
-      const pan=(j/(notes.length-1)-.5)*1.12
+      const pan=(j/(notes.length-1)-.5)*1.37
       const strum=(rock&&i%4?notes.length-1-j:j)*roll+this.random()*.006
       this.tone(this.keys,2,notes[j],touch,this.q*steps,pan,lag+strum,long? .64:rock? .11:.29)
     }
@@ -878,7 +878,7 @@ class Arrangement {
     const length=this.q*beats*(connected? .98:ending? .81:.89)
     const strength=accent? .46:!index? .45:ending? .36:.38
     const gain=strength*(answer? .91:1)*(bar===4?1.12:bar===7? .88:1)
-    const pan=.13+.12*Math.sin(bar*.6)
+    const pan=.23+.11*Math.sin(bar*.6)
     const ornament=useColor&&!index&&length>.32?f.ornament:null
     if(ornament==='grace'){
       this.tone(voice,3,this.pitch(n-1,0),gain*.42,.056,pan,lag,.025)
@@ -939,7 +939,6 @@ class Muar {
     this.phase=0
     this.tick=0
     this.P=Math.PI*2/rate
-    this.cut=0
     this.env=0
     this.dip=0
     this.duck=0
@@ -954,7 +953,7 @@ class Muar {
       a:new Float32Array(Math.round(t*rate)),p:0,y:0
     }))
     this.all=[.0031,.0049,.0077,.0117].map(t=>({a:new Float32Array(Math.round(t*rate)),p:0}))
-    this.lpL=this.lpR=0
+    this.roomBass=0
     this.oldL=this.oldR=this.dcL=this.dcR=0
     this.score=new Arrangement(this)
     this.trim=state.trim
@@ -987,9 +986,16 @@ class Muar {
   enterMix() {
     const next=this.pending
     this.pending=null
-    for(const v of this.voices)if(v.kind!==5&&!v.fading){
+    const release=[.07,.075,.16,.135,.105]
+    for(let i=this.voices.length-1;i>=0;i--){
+      const v=this.voices[i]
+      if(v.kind===5||v.fading)continue
+      if(v.age<0){
+        this.voices.splice(i,1)
+        continue
+      }
       v.fading=1
-      v.fadeRate=1/(this.fs*([.11,.16,.58,.43,.22][v.kind]))
+      v.fadeRate=1/(this.fs*release[v.kind])
     }
     this.s=next
     this.score=new Arrangement(this)
@@ -1026,6 +1032,7 @@ class Muar {
       this.nextTap=delTime
       this.tapMix=0
     }
+    const low=1-Math.exp(-this.P*215)
     const fk=1-Math.exp(-this.P*2870), damp=1-Math.exp(-this.P*4380)
     const dc=Math.exp(-this.P*22),bend=Math.exp(-1/(rate*.048)),attack=1-Math.exp(-370/rate)
     for(let k=0;k<total;k++){
@@ -1035,7 +1042,10 @@ class Muar {
       for(let j=0;j<6;j++) levels[j]+=(goal[j]-levels[j])*e
       this.room+=(this.s.space*.01-this.room)*r
       this.trim+=(this.s.trim-this.trim)*r
+      const previousBlend=this.blend
       this.blend+=(1-this.blend)*this.blendSpeed
+      // Clear pitched repeats once their return is silent, keeping the room tail.
+      if(previousBlend<.5&&this.blend>=.5)this.delay.fill(0)
       this.duck+=(this.dip*levels[0]-this.duck)*attack
       let l=0,h=0,send=0,dl=0,dr=0
       for(let v=arr.length-1;v>=0;v--){
@@ -1051,7 +1061,7 @@ class Muar {
           env*=p.fading*p.fading*(3-2*p.fading)
           p.fading-=p.fadeRate
           if(p.fading<=0){arr[v]=arr[arr.length-1];arr.pop();continue}
-        }else if(p.kind>0&&p.kind<5)env*=.48+.52*this.blend
+        }else if(p.kind>0&&p.kind<5)env*=.58+.42*this.blend
         const ii=p.pos|0, frac=p.pos-ii, power=env*levels[p.kind]*(1-this.duck*p.duck)
         p.pos+=p.ratio*(1-p.slide)
         if(p.slide)p.slide=p.slide>.00001?p.slide*bend:0
@@ -1083,6 +1093,10 @@ class Muar {
         this.tapMix+=1/(rate*.36)
         if(this.tapMix>=1)this.delayT=this.nextTap
       }
+      if(this.blend<.5){
+        echoL*=1-2*this.blend
+        echoR*=1-2*this.blend
+      }
       this.dL+=fk*(echoL-this.dL)
       this.dR+=fk*(echoR-this.dR)
       D[this.dIdx]=dl*.42+this.dR*.43
@@ -1091,12 +1105,21 @@ class Muar {
       const fx=this.room*1.35
       l+=this.dL*fx;h+=this.dR*fx
       send+=(this.dL+this.dR)*.31
+      // Use alternating diffuser taps for early reflections, keeping the bass centered.
+      this.roomBass+=low*(send-this.roomBass)
+      send-=this.roomBass*.83
+      let earlyL=0,earlyR=0
       for(let i=0;i<4;i++){
-        const ap=this.all[i],y=ap.a[ap.p]-.61*send
+        const ap=this.all[i],tap=ap.a[ap.p],y=tap-.61*send
+        if(i%2)earlyL+=tap
+        else earlyR+=tap
         ap.a[ap.p]=send+.61*y
         if(++ap.p===ap.a.length)ap.p=0
         send=y
       }
+      const spread=.29+fx*.22
+      l+=earlyL*spread
+      h+=earlyR*spread
       const T=this.taps
       let sum=0
       for(let i=0;i<8;i++){
