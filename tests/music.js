@@ -336,6 +336,40 @@ function checkHandoffs(){
   assert.equal(duo.score.outgoing,null)
   console.log('The lead survives live additions and the new kit enters on a downbeat.')
 }
+function checkRhythm(){
+  const p=new Muar(48000,bank,config(0,7)),second=new Muar(48000,bank,config(0,7))
+  for(const id of ['liveKick','snare','brush','stick','closedHat','looseHat','ride']){
+    const {takes}=bank[id]
+    assert.ok(takes.length>=2)
+    const levels=[]
+    for(let i=0;i<takes.length;i++){
+      p.hit(id,0,0,.4)
+      const {buf}=p.voices.pop()
+      assert.equal(buf,takes[i])
+      assert.notDeepEqual(buf.L,takes[(i+1)%takes.length].L)
+      let sum=0
+      for(let j=0;j<buf.rate*.15;j++)sum+=buf.L[j]**2
+      levels.push(sum)
+      if(!i)assert.equal(second.recording(id,0),buf,'Drum rotation leaked between players')
+    }
+    assert.ok(Math.max(...levels)<Math.min(...levels)*2,id+' takes vary by more than 3 dB')
+    assert.equal(p.recording(id,0),takes[0])
+  }
+  for(let g=0;g<genres.length;g++)for(const bpm of [60,107,180]){
+    const player=new Muar(44100,bank,{...config(0,g),bpm})
+    const pulse=player.fs*15/bpm
+    let maxOffset=0
+    for(let i=0;i<256;i++){
+      checkStep(player)
+      const offset=Math.abs(player.phase-pulse*(i+1))
+      if(i%16===15)assert.ok(offset<1e-5,'Tempo drift at the bar line')
+      maxOffset=Math.max(maxOffset,offset)
+    }
+    assert.ok(maxOffset<pulse*.23)
+    assert.equal(maxOffset<.01,!!genres[g].dance)
+  }
+  console.log('Drum takes, shared phrasing and downbeats verified from 60 to 180 BPM.')
+}
 function checkBass(){
   for(let g=0;g<genres.length;g++){
     const p=new Muar(44100,bank,config(2,g))
@@ -671,6 +705,7 @@ checkInstruments()
 checkBlends()
 checkDuets()
 checkHandoffs()
+checkRhythm()
 checkBass()
 checkEvolution()
 checkUpdates()

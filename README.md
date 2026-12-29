@@ -71,6 +71,8 @@ On the first press of **Play**, `unpack` decodes the samples in `BANK` and `buil
 
 `Arrangement` writes eight-bar phrases and keeps a short history of motifs and chord progressions. It chooses chords that fit the scale and moves individual notes as little as possible between chords. The bass can take an inversion to keep the line in range. Jazz adds a walking bass that approaches the next chord by step.
 
+The acoustic kit cycles through separate recordings of the same strokes. The players push and relax the beat together inside each bar, returning to the selected tempo on the next downbeat. Electronic, House and Techno keep a straight clock when they lead the rhythm section.
+
 When you select influences, a second instrument can answer the lead on held notes, take a two-bar solo and hand the theme back. Strings and winds can join nearby notes in a single bow or breath by crossfading into the sustained part of the next recording.
 
 `Muar` sequences the notes on the audio clock and mixes six parts in stereo. Short reflections give the ensemble width while the bass stays centered. When a scale changes, notes shared by both scales can keep ringing. Starting a new piece fades the previous notes and echoes while the room sound decays naturally.
@@ -86,7 +88,7 @@ Keep the SIL Open Font License with the embedded Manrope fonts.
 The following recordings are dedicated to the public domain under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). The player includes individual notes and percussion hits, trimmed, levelled and resampled for offline playback. Pitched recordings are stored as pairs of MIDI pitch and base64-encoded audio. Most use 8-bit logarithmic amplitude encoding. Grand piano, violin and saxophone use blocks of 64 signed differences with a shared scale to reduce noise in sustained notes.
 
 - [Versilian Studios Chamber Orchestra 2 Community Edition](https://github.com/sgossner/VSCO-2-CE/tree/52ceb8232052f43e60090dbdccc6eff7d0252ac2) provides upright piano, harp, solo violin, string sections, pizzicato double bass, clarinet, flute, horn and percussion.
-- [Versilian Community Sample Library](https://github.com/sgossner/VCSL/tree/7f9e4b50cf48d03092cbcb8091c77bc67cd81409) provides Steinway B grand piano, tenor saxophone, folk harp, strumstick, đàn tranh, balafon, cajón, darbuka, bongo, hi-hat and shaker recordings.
+- [Versilian Community Sample Library](https://github.com/sgossner/VCSL/tree/7f9e4b50cf48d03092cbcb8091c77bc67cd81409) provides Steinway B grand piano, tenor saxophone, folk harp, strumstick, đàn tranh, balafon, cajón, darbuka, bongo, bass drum, snare, cymbal, hi-hat and shaker recordings.
 - [FreePats Button Accordion HN](https://github.com/freepats/button-accordion-HN/tree/d70d16456fd99305d1c24c612b205ab38846eb0f) provides Jeff Stauffer's Hohner accordion recordings. [Dr. Narayan Bhagawan Raikar's sitar](https://github.com/sfzinstruments/Discord-SFZ-GM-Bank/blob/7a9c478fe331f94f246d33332f0adedb25bbbe27/Discord%20GM/Melodic/105-Sitar/Sitar.sfz) supplies the Indian lead notes.
 - [FreePats Spanish classical guitar](https://freepats.zenvoid.org/Guitar/acoustic-guitar.html), [FSBS Clean Electric Guitar](https://freepats.zenvoid.org/ElectricGuitar/clean-electric-guitar.html) and [Andrea Biasior’s YR Finger Bass](https://freepats.zenvoid.org/ElectricGuitar/clean-electric-bass.html) provide the guitar and electric bass notes.
 
