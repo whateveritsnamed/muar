@@ -242,6 +242,34 @@ function checkDuets(){
   }
   console.log('The lead carries each phrase and the answering instrument stays in harmony.')
 }
+function checkHandoffs(){
+  const p=new Muar(48000,bank,config(0,6))
+  const song=p.score
+  for(let i=0;i<20;i++)checkStep(p)
+  p.update(config(0,[6,8]))
+  while(p.tick<=32)checkStep(p)
+  assert.equal(song.voice,'violin')
+  assert.equal(song.keys,'strings')
+  p.update(config(0,[5,6,8]))
+  while(p.tick<=36)checkStep(p)
+  assert.equal(p.target[0],0,'The new kit came in with the old groove')
+  while(p.tick<=48)checkStep(p)
+  assert.ok(p.target[0]>0)
+  const kick=p.voices.find(v=>v.id===song.kit.kick)
+  assert.ok(kick)
+  while(p.tick<=64)checkStep(p)
+  assert.ok(p.voices.find(v=>v.id===song.kit.kick).l>kick.l*2)
+  const duo=new Muar(48000,bank,config(2,[5,9]))
+  assert.equal(duo.score.voice,'sax')
+  assert.equal(duo.score.keys,'strings')
+  const first=duo.score.kit
+  for(let i=0;i<=512;i++)checkStep(duo)
+  assert.notEqual(duo.score.kit,first)
+  assert.equal(duo.score.outgoing,first)
+  for(let i=0;i<16;i++)checkStep(duo)
+  assert.equal(duo.score.outgoing,null)
+  console.log('The lead survives live additions and the new kit enters on a downbeat.')
+}
 function checkEvolution(){
   for(let g=0;g<genres.length;g++)for(let speed=0;speed<evolution.length;speed++){
     const p=new Muar(44100,bank,config(g%5,g,g%influences.length,speed))
@@ -524,6 +552,7 @@ checkHarmony(process.argv.includes('--sweep'))
 checkInstruments()
 checkBlends()
 checkDuets()
+checkHandoffs()
 checkEvolution()
 checkUpdates()
 checkLiveEdits()

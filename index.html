@@ -529,9 +529,7 @@ class Arrangement {
   }
   edit(s){
     this.styles=s.genre.map(i=>genres[i])
-    const previous=this.colors
     this.colors=s.influence.map(i=>influences[i])
-    this.drumColor=this.colors.find(c=>!previous.includes(c))||this.colors[0]
     this.rearrange=true
     this.edited=true
   }
@@ -558,21 +556,37 @@ class Arrangement {
   assignBand(){
     const rhythm=this.styles.filter(g=>!g.quiet)
     if(!rhythm.length)rhythm.push(...this.styles)
+    if(this.styles.length>2)rhythm.sort((a,b)=>Number(!!a.dance)-Number(!!b.dance))
     this.kit=rhythm[Math.floor(this.phrase/4)%rhythm.length]
+    this.cymbals=rhythm.find(g=>g!==this.kit&&!g.dance)||this.kit
     const others=this.styles.filter(g=>g!==this.kit)
     const start=Math.floor(this.phrase/2)%Math.max(1,others.length)
     this.band=[this.kit,...others.slice(start),...others.slice(0,start)]
     this.low=this.band[1]||this.kit
   }
   assignParts(bar){
+    const kit=this.kit,low=this.low,keys=this.keys
     if(!bar||this.rearrange)this.assignBand()
+    this.outgoing=kit!==this.kit?kit:null
+    this.newBass=!!low&&low.bass!==this.low.bass
     this.rearrange=false
     const count=this.band.length,pair=Math.floor(bar/2)
     const change=count>6?pair:count>4?Math.floor(bar/4):0
-    this.backing=this.band[(2+change*2)%count]
-    this.lead=this.band[(3+change*2)%count]
-    this.voice=this.lead.lead[Math.floor(this.section/2)%2]
-    this.keys=this.backing.keys[Math.floor(this.section/3)%2]
+    let backing=this.band[(2+change*2)%count],lead=this.band[(3+change*2)%count]
+    const solo=g=>g.lead[Math.floor(this.section/2)%2]
+    const chords=g=>g.keys[Math.floor(this.section/3)%2]
+    if(count>1){
+      // Keep the soloist when possible and avoid putting two pianos in the same register.
+      if(count===3&&this.lead===this.low)lead=this.low
+      const family=id=>['grand','felt','piano'].includes(id)?'piano':id
+      const fit=(a,b)=>(b===this.lead?3:0)-(b.dance?1:0)-(family(chords(a))===family(solo(b))?4:0)
+      if(fit(lead,backing)>fit(backing,lead))[backing,lead]=[lead,backing]
+    }
+    this.backing=backing
+    this.lead=lead
+    this.voice=solo(lead)
+    this.keys=chords(backing)
+    this.newKeys=!!keys&&keys!==this.keys
     const turn=this.colors.length<=2?this.phrase*2+Math.floor(pair/2):this.phrase*4+pair
     const color=offset=>this.colors[(turn+offset)%this.colors.length]
     this.melodyColor=color(0)
@@ -678,7 +692,9 @@ class Arrangement {
     const echo=kind===3?(this.lead.dance? .25:.06):.014
     const touch=kind===3?Math.min(1,2**((67-midi)/18))*(this.lead.dance?1.18:1.32):1
     const body=p.bank[id].body
-    const gain=touch*level*(.92+.14*this.random())
+    const entry=kind===1?this.newBass:kind===2&&this.newKeys
+    const strength=entry? .73+.27*((p.tick-1)%16)/15:1
+    const gain=touch*level*strength*(.92+.14*this.random())
     lag+=kind===1?this.random()*.004:kind===2?this.random()*.01:.005+this.random()*.012
     // Inside a bow or a breath, crossfade into the sustained part of the next recording.
     const offset=slur? .113+this.random()*.048:0
@@ -692,38 +708,47 @@ class Arrangement {
     const beat=g.beats[this.beat],jazz=name==='Jazz',rock=name==='Rock',film=name==='Cinematic'
     const main=i%4===0,dance=g.dance
     const sparse=this.bridge&&bar<2
+    const old=this.outgoing
+    const entry=old?1-(old.quiet? .73:.48)*Math.max(0,1-i/12):1
+    const hit=(id,kind,note,gain,...args)=>p.hit(id,kind,note,gain*entry,...args)
+    if(old&&!old.quiet&&i<8&&old.hats[i]==='x'&&g.hats[i]!=='x'){
+      p.hit(old.name==='Jazz'?'ride':'closedHat',0,-1,.064*(1-i/8),.29,.1,.001,-.29,7800,.18)
+    }
     if(!thin&&(!sparse||i%8===0)&&(beat[i]==='x'||(i===14&&bar===7&&this.version===2))){
-      const gain=(main? .5:.355)*(jazz? .61:g.quiet? .45:rock?1.45:dance? .88:1)
-      p.hit(g.kick,0,main?0:-.7,gain,dance? .24:.42,.075,.0003,0,15000,.045,0,main?0:lag)
-      p.dip=(main?1:.6)*(jazz||rock||g.quiet? .23:1)
+      const gain=(main? .5:.355)*(jazz? .61:g.quiet? .45:rock?1.45:g.kick==='hard'? .69:dance? .74:.89)
+      hit(g.kick,0,main?0:-.7,gain,dance? .24:.42,.075,.0003,0,15000,.045,0,main?0:lag)
+      p.dip=entry*(main?1:.6)*(jazz||rock||g.quiet? .23:dance? .84:.67)
     }
     const backbeat=film?i===12&&bar%2:jazz?i===(bar%2?4:12):i===4||i===12
     if(!thin&&(!sparse||i===12)&&(backbeat||i===15&&fill)){
       const v=g.snare==='snare'? .35:g.snare==='rim'? .21:jazz? .19:.135
-      p.hit(g.snare,0,this.random()-.5,v*(i===15? .5:1)*(g.quiet? .48:1),.29,.032,.0002,.045,11600,.18,.012,lag+.004)
-      if(dance&&i!==15)p.hit('clap',0,-2.5,.073,.18,.06,.001,-.45,8600,.49,.07,lag+.018)
+      hit(g.snare,0,this.random()-.5,v*(i===15? .5:1)*(g.quiet? .48:1),.29,.032,.0002,.045,11600,.18,.012,lag+.004)
+      if(dance&&i!==15)hit('clap',0,-2.5,.073,.18,.06,.001,-.45,8600,.49,.07,lag+.018)
     }
-    if(dance&&!thin&&(i===3&&bar%2||i===11))p.hit('stick',4,-4,.121,.09,.04,.002,.36,5800,.48,.28,lag+.008)
-    if(!i&&!bar&&(rock||name==='Cinematic'))p.hit('crash',4,0,.186,1.3,.48,.002,.32,13700,.36)
+    if(dance&&!thin&&(i===3&&bar%2||i===11))hit('stick',4,-4,.108,.09,.04,.002,.36,5800,.48,.28,lag+.008)
+    if(!i&&!bar&&(rock||film))hit('crash',4,0,.143,1.3,.48,.002,.32,13700,.36)
     const open=(i===14||i===6&&bar%2)&&!g.quiet
-    const offbeat=g.hats[i]==='x'||(i===this.version*2+3&&bar%2===1&&p.s.density>.7)
+    const pattern=bar%2?this.cymbals:g
+    const offbeat=pattern.hats[i]==='x'||(i===this.version*2+3&&bar%2===1&&p.s.density>.7)
     if(offbeat){
-      const gain=(i%4===2? .18:.098)*(thin? .48:1)*(g.quiet? .45:1)*(.78+.36*this.random())
-      const hat=jazz||rock||film?i%8===2?'looseHat':'closedHat':'hat'
-      const cymbal=jazz&&main?'ride':open&&!jazz?'open':hat
-      p.hit(cymbal,0,jazz?-2:this.random()-.5,gain*(film? .43:1),jazz? .42:open? .28:.09,jazz? .17:.024,.0003,-.29,12100,.12,0,lag)
+      const swing=pattern.name==='Jazz'
+      const gain=(i%4===2? .155:.094)*(thin? .48:1)*(g.quiet? .45:1)*(.78+.36*this.random())
+      const hat=pattern.dance?'hat':i%8===2?'looseHat':'closedHat'
+      const cymbal=swing&&main?'ride':open&&pattern.dance?'open':hat
+      const level=gain*(film? .43:swing? .69:1)
+      hit(cymbal,0,(swing?-2:0)+this.random()-.5,level,swing? .58:open? .28:.09,swing? .26:.054,.0003,-.29,11200,.12,0,lag)
     }
     if(dance&&!thin&&i%2&&(i%4===3||bar%2)){
       const gain=i%4===3? .188:.085
-      p.hit('sh',4,this.random()*3-4,gain,.069,.038,.003,.43,10200,.2,0,lag+.012)
+      hit('sh',4,this.random()*3-4,gain,.069,.038,.003,.43,10200,.2,0,lag+.012)
     }
     if(f.accents?.includes(i)&&!thin){
       const id=(main?f.drum:f.offbeat||f.drum)||'shaker'
       const gain=id==='shaker'? .105:main? .12:.076
-      p.hit(id,4,this.random()*.72-.36,gain,main? .28:.16,.054,.0004,.3,8200,.17,.025,lag)
+      hit(id,4,this.random()*.72-.36,gain,main? .28:.16,.054,.0004,.3,8200,.17,.025,lag)
     }
     if((i%4===3&&this.version%3===bar%3||fill&&i>11)&&!thin){
-      p.hit(fill?'tom':'sh',4,fill?13-i:1,.076,.16,.042,.0007,(i-12)*.11,6300,.18,.04,lag)
+      hit(fill?'tom':'sh',4,fill?13-i:1,.076,.16,.042,.0007,(i-12)*.11,6300,.18,.04,lag)
     }
   }
   bass(i,bar,degree,next,lag){
@@ -1062,7 +1087,7 @@ class Muar {
     this.pending=null
     if(s.bpm!==this.s.bpm)this.tempoRate=.38
     this.s=s
-    this.setMix(s)
+    if(!this.score.rearrange)this.setMix(s)
   }
   setMix(s) {
     for(let i=0;i<6;i++)this.target[i]=Math.pow(s.levels[i]*.01,1.35)
@@ -1086,12 +1111,12 @@ class Muar {
     const live=this.tick&&!next.paused&&next.mood===this.s.mood&&next.seed===this.s.seed
     this.pending=null
     this.s=next
-    this.setMix(next)
     this.tempoRate=live? .12:.38
     if(live){
       this.score.edit(next)
       return
     }
+    this.setMix(next)
     this.releaseOutside()
     this.score=new Arrangement(this)
     this.tick=0
@@ -1114,6 +1139,7 @@ class Muar {
   }
   step() {
     if(this.pending&&this.tick%4===0)this.enterMix()
+    if(this.score.rearrange&&this.tick%16===0)this.setMix(this.s)
     this.bpm+=(this.s.bpm-this.bpm)*this.tempoRate
     if(Math.abs(this.bpm-this.s.bpm)<.04)this.bpm=this.s.bpm
     this.phase+=this.score.step()*this.fs
