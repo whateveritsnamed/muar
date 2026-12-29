@@ -20,7 +20,7 @@ On your first visit, the player opens on **Focus** with **Classical**, **Neutral
 
 ## Genres and influences
 
-**Genre** sets the groove and instruments. Choose one or more of Electronic, House, Techno, Hip-Hop, Lo-Fi, Jazz, Classical, Rock, Ambient and Cinematic. The selected genres share one tempo. The drums and bass keep a steady groove while other instruments take turns playing the chords and melody. The last genre stays checked until you add another.
+**Genre** sets the groove and instruments. Choose one or more of Electronic, House, Techno, Hip-Hop, Lo-Fi, Jazz, Classical, Rock, Ambient and Cinematic. The selected genres share one tempo. The drums and bass keep a steady groove while other instruments take turns playing the chords and melody. Even the Electronic and Techno leads blend recorded instruments with synthesized tones. The last genre stays checked until you add another.
 
 **Influence** changes the scale, instrumental colors, ornaments and rhythmic accents. Combine Italian, Greek, Spanish, French, Japanese, Brazilian, Arabic, Indian, Nordic and West African influences. The player chooses a scale from the selection that fits the others most closely. All parts use that scale. A newly added influence gets the next guest part. Larger selections also share the accompaniment so you can hear them with **Evolution** off. Choose **Neutral** to clear the influences and let the player choose between major, natural minor and Dorian.
 

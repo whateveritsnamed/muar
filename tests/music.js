@@ -152,6 +152,18 @@ function powerAt(samples,rate,midi){
   return real*real+imaginary*imaginary
 }
 function checkInstruments(){
+  for(const [g,id] of [[0,'reed'],[2,'grand']]){
+    const p=new Muar(44100,bank,config(2,g))
+    let attacks=0
+    for(let i=0;i<128;i++){
+      checkStep(p)
+      const lead=p.voices.find(v=>v.kind===3&&v.id===p.score.voice)
+      if(!lead)continue
+      assert.ok(p.voices.some(v=>v.kind===3&&v.id===id&&v.note===lead.note&&v.age>lead.age))
+      attacks++
+    }
+    assert.ok(attacks>=8)
+  }
   for(const id of ['keys','tines','haze','pulse','silk']){
     const {L,R,rate}=bank[id]
     let mid=0,side=0
