@@ -219,8 +219,7 @@ function checkInstruments(){
         const previous=L[i-shift]*(1-fraction)+L[i-shift-1]*fraction
         error+=(L[i]-previous)**2
       }
-      // Real strings have vibrato and pick noise, especially on the double bass.
-      assert.ok(energy>0&&error<energy*(id==='upright'? .25:.08),id+' recording is out of tune')
+      assert.ok(energy>0&&error<energy*.08,id+' recording is out of tune')
     }
     for(let midi=28;midi<80;midi++){
       p.hit(id,3,midi,.2)
@@ -371,6 +370,7 @@ function checkRhythm(){
   console.log('Drum takes, shared phrasing and downbeats verified from 60 to 180 BPM.')
 }
 function checkBass(){
+  const articulations=new Set()
   for(let g=0;g<genres.length;g++){
     const p=new Muar(44100,bank,config(2,g))
     let walking=0,steps=0
@@ -381,6 +381,9 @@ function checkBass(){
         checkStep(p)
         const bass=p.voices.find(v=>v.kind===1)
         if(!bass)continue
+        if(bass.id==='upright')articulations.add(bank.uprightAlt.includes(bass.buf)?'alternate':'first')
+        if(bass.id==='cello')articulations.add(bass.pos?'legato':'bow')
+        if(bass.id==='celloPizz')articulations.add('pluck')
         const n=bass.note
         assert.ok(p.score.scale.includes((n-p.score.root+12)%12))
         if(prev!==undefined){
@@ -394,7 +397,8 @@ function checkBass(){
     }
     if(genres[g].name==='Jazz')assert.ok(walking>steps*.5)
   }
-  console.log('Bass lines move within a fifth and walk into the next chord.')
+  assert.deepEqual(articulations,new Set(['first','alternate','bow','legato','pluck']))
+  console.log('Bass lines vary their articulation, move within a fifth and walk into the next chord.')
 }
 function checkEvolution(){
   for(let g=0;g<genres.length;g++)for(let speed=0;speed<evolution.length;speed++){
