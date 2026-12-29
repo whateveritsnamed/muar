@@ -40,7 +40,7 @@ function checkCombinations(){
       for(const v of p.voices){
         parts.add(v.kind)
         if(i<=16&&v.kind===1)bassSteps.push(i-1)
-        if(f&&v.buf===bank[influences[f].voice])featured=true
+        if(f&&v.kind===3&&v.id===influences[f].voice)featured=true
       }
       checkStep(p)
     }
@@ -73,7 +73,7 @@ function checkPhrasing(){
   console.log('Melodic intervals, sustained notes and repeated phrases verified across 1,500 arrangements.')
 }
 function checkInstruments(){
-  for(const id of ['keys','tines','haze','pulse','strings']){
+  for(const id of ['keys','tines','haze','pulse','silk']){
     const {L,R,rate}=bank[id]
     let mid=0,side=0
     for(let i=0;i<rate;i++){
@@ -82,17 +82,28 @@ function checkInstruments(){
     }
     assert.ok(mid>side&&side>0,id+' must have stereo width and retain its center in mono')
   }
-  for(const id of ['electricBass','electric','drive','nylon']){
-    const {L,rate,root}=bank[id]
-    const period=Math.round(rate/(440*2**((root-69)/12)))
-    let energy=0,error=0
-    for(let i=rate/4;i<rate/2;i++){
-      energy+=L[i]**2
-      error+=(L[i]-L[i-period])**2
+  const p=new Muar(48000,bank,config(0,6))
+  for(const [id,notes] of Object.entries(bank)){
+    if(!Array.isArray(notes))continue
+    for(const {L,rate,root} of notes){
+      const period=Math.round(rate/(440*2**((root-69)/12)))
+      let energy=0,error=0
+      for(let i=rate/4;i<rate/2;i++){
+        energy+=L[i]**2
+        error+=(L[i]-L[i-period])**2
+      }
+      // Real strings have vibrato and pick noise, especially on the double bass.
+      assert.ok(energy>0&&error<energy*(id==='upright'? .25:.08),id+' recording is out of tune')
     }
-    assert.ok(energy>0&&error<energy*.01,id+' string is out of tune')
+    for(let midi=28;midi<80;midi++){
+      p.hit(id,3,midi,.2)
+      const {buf,ratio}=p.voices.pop()
+      assert.equal(Math.abs(midi-buf.root),Math.min(...notes.map(n=>Math.abs(midi-n.root))))
+      const pitch=buf.root+12*Math.log2(ratio*p.fs/buf.rate)
+      assert.ok(Math.abs(pitch-midi)<1e-6,id+' transposition')
+    }
   }
-  console.log('Stereo instruments, mono compatibility and string tuning verified.')
+  console.log('Stereo instruments, mono compatibility, sample selection and tuning verified.')
 }
 function checkBlends(){
   assert.deepEqual(toggleSelection('genre',[5],5),[5])
@@ -111,11 +122,11 @@ function checkBlends(){
       const {kit,low,backing,lead,melodyColor,chordColor,drumColor}=p.score
       for(const style of [kit,low,backing,lead])usedStyles.add(genres.indexOf(style))
       for(const color of [melodyColor,chordColor,drumColor])usedColors.add(influences.indexOf(color))
-      for(const v of p.voices)if(v.kind===3)heard.add(v.buf)
+      for(const v of p.voices)if(v.kind===3)heard.add(v.id)
     }
     assert.deepEqual(usedStyles,new Set(styles))
     assert.deepEqual(usedColors,new Set(colors))
-    for(const i of colors)assert.ok(heard.has(bank[influences[i].voice]),influences[i].name)
+    for(const i of colors)assert.ok(heard.has(influences[i].voice),influences[i].name)
     const mix=new Muar(44100,bank,s)
     const l=new Float32Array(4096),r=l.slice()
     for(let i=0;i<200;i++){

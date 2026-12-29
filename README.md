@@ -22,7 +22,7 @@ On your first visit, the player opens on **Focus** with **House**, **Neutral** a
 
 **Genre** sets the groove and instruments. Choose one or more of Electronic, House, Techno, Hip-Hop, Lo-Fi, Jazz, Classical, Rock, Ambient and Cinematic. The selected genres share a tempo and trade parts every two bars. The last genre stays checked until you add another.
 
-**Influence** changes the scale, instrumental colors, ornaments and rhythmic accents. Combine Italian, Greek, Spanish, French, Japanese, Brazilian, Arabic, Indian, Nordic and West African influences. Choose **Neutral** to clear them. The sounds are synthesized interpretations of these musical traditions.
+**Influence** changes the scale, instrumental colors, ornaments and rhythmic accents. Combine Italian, Greek, Spanish, French, Japanese, Brazilian, Arabic, Indian, Nordic and West African influences. Choose **Neutral** to clear them. These are musical interpretations that combine recorded instruments with synthesized sounds.
 
 Both lists stay open while you mix. Tap a checked option to remove it. Tap the same menu row again to return to the mixer. Changes take effect on the next beat during playback. Switching moods keeps your genres and influences.
 
@@ -63,7 +63,7 @@ On devices with Media Session support, the previous and next track controls swit
 
 ## Structure
 
-On the first press of **Play**, `unpack` decodes the 19 samples in `BANK` and `buildInstruments` synthesizes 38 additional sounds. The keyboards combine a short hammer strike with a sustained stereo tone. The guitars use a delay line that models a vibrating string.
+On the first press of **Play**, `unpack` decodes the samples in `BANK` and `buildInstruments` creates the synthesized voices and guitar overdrive. For instruments with several recorded notes, the sampler picks the closest pitch and transposes it using the measured tuning of that recording.
 
 `Arrangement` writes eight-bar phrases, keeps a short history of motifs and chord progressions and assigns instruments to each part. It plans rests before setting note lengths and chooses nearby pitches so the melody can move smoothly between chords.
 
@@ -73,9 +73,16 @@ On the first press of **Play**, `unpack` decodes the 19 samples in `BANK` and `b
 
 Keep the SIL Open Font License with the embedded Manrope fonts.
 
+## Instrument recordings
+
+The following recordings are dedicated to the public domain under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). The player includes individual notes and percussion hits, trimmed, levelled and resampled for offline playback. Pitched recordings are stored as pairs of MIDI pitch and base64-encoded audio with 8-bit logarithmic amplitude encoding.
+
+- [Versilian Studios Chamber Orchestra 2 Community Edition](https://github.com/sgossner/VSCO-2-CE/tree/52ceb8232052f43e60090dbdccc6eff7d0252ac2) provides upright piano, harp, solo violin, string sections, pizzicato double bass, clarinet, flute, horn and percussion.
+- [FreePats Spanish classical guitar](https://freepats.zenvoid.org/Guitar/acoustic-guitar.html), [FSBS Clean Electric Guitar](https://freepats.zenvoid.org/ElectricGuitar/clean-electric-guitar.html) and [Andrea Biasior’s YR Finger Bass](https://freepats.zenvoid.org/ElectricGuitar/clean-electric-bass.html) provide the guitar and electric bass notes.
+
 ## Verification
 
-Run `node tests/music.js` to check the audio engine, melodic phrasing, stereo width, guitar tuning, combinations, transitions, saved settings, evolution timing and mesh response without a browser or external packages.
+Run `node tests/music.js` to check the audio engine, melodic phrasing, stereo width, sample selection and tuning, combinations, transitions, saved settings, evolution timing and mesh response without a browser or external packages.
 
 Open [index.html](index.html) and play **Focus** with only **House** selected. Set the tempo to 120 BPM and turn **Bass** off. Add **Jazz**, select two influences and set **Evolution** to **Fast**. Switch to **Night** and reload. Check that playback is paused and all four selections are restored.
 
