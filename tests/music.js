@@ -118,6 +118,16 @@ function checkHarmony(full){
   }
   console.log('Common scales, chords, melodic motion and band assignments verified for '+count+' selections.')
 }
+// The balafon's wooden bars have inharmonic overtones. Measure the fundamental directly.
+function powerAt(samples,rate,midi){
+  const step=2*Math.PI*440*2**((midi-69)/12)/rate
+  let real=0,imaginary=0
+  for(let i=Math.round(rate*.06);i<rate*.32;i++){
+    real+=samples[i]*Math.cos(i*step)
+    imaginary+=samples[i]*Math.sin(i*step)
+  }
+  return real*real+imaginary*imaginary
+}
 function checkInstruments(){
   for(const id of ['keys','tines','haze','pulse','silk']){
     const {L,R,rate}=bank[id]
@@ -132,6 +142,11 @@ function checkInstruments(){
   for(const [id,notes] of Object.entries(bank)){
     if(!Array.isArray(notes))continue
     for(const {L,rate,root} of notes){
+      if(id==='balafon'){
+        const center=powerAt(L,rate,root)
+        assert.ok(center>powerAt(L,rate,root-.1)&&center>powerAt(L,rate,root+.1))
+        continue
+      }
       const period=Math.round(rate/(440*2**((root-69)/12)))
       let energy=0,error=0
       for(let i=rate/4;i<rate/2;i++){

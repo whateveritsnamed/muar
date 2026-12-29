@@ -24,7 +24,7 @@ On your first visit, the player opens on **Focus** with **Classical**, **Neutral
 
 **Influence** changes the scale, instrumental colors, ornaments and rhythmic accents. Combine Italian, Greek, Spanish, French, Japanese, Brazilian, Arabic, Indian, Nordic and West African influences. The player chooses a scale from the selection that fits the others most closely. All parts use that scale. Choose **Neutral** to clear the influences and let the player choose between major, natural minor and Dorian.
 
-The influences are musical interpretations. Several instruments combine the attack of a recorded guitar, harp or woodwind with synthesized resonances.
+The influences are musical interpretations. Some sounds, including the accordion and sitar, use recordings of those instruments. Others combine a related instrument with synthesized resonances. For example, the Japanese plucked sound uses a recording of a Vietnamese đàn tranh as its starting point.
 
 Both lists stay open while you mix. Tap a checked option to remove it. Tap the same menu row again to return to the mixer. During playback, edits keep the beat, tonal center and current theme. Tempo and mix adjustments start on the next beat. The band finishes the current bar before changing instruments or moving into a new scale. Switching moods starts a new piece with your chosen genres and influences.
 
@@ -84,6 +84,8 @@ Keep the SIL Open Font License with the embedded Manrope fonts.
 The following recordings are dedicated to the public domain under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). The player includes individual notes and percussion hits, trimmed, levelled and resampled for offline playback. Pitched recordings are stored as pairs of MIDI pitch and base64-encoded audio with 8-bit logarithmic amplitude encoding.
 
 - [Versilian Studios Chamber Orchestra 2 Community Edition](https://github.com/sgossner/VSCO-2-CE/tree/52ceb8232052f43e60090dbdccc6eff7d0252ac2) provides upright piano, harp, solo violin, string sections, pizzicato double bass, clarinet, flute, horn and percussion.
+- [Versilian Community Sample Library](https://github.com/sgossner/VCSL/tree/7f9e4b50cf48d03092cbcb8091c77bc67cd81409) provides Steinway B grand piano, tenor saxophone, folk harp, strumstick, đàn tranh, balafon, cajón, darbuka, bongo, hi-hat and shaker recordings.
+- [FreePats Button Accordion HN](https://github.com/freepats/button-accordion-HN/tree/d70d16456fd99305d1c24c612b205ab38846eb0f) provides Jeff Stauffer's Hohner accordion recordings. [Dr. Narayan Bhagawan Raikar's sitar](https://github.com/sfzinstruments/Discord-SFZ-GM-Bank/blob/7a9c478fe331f94f246d33332f0adedb25bbbe27/Discord%20GM/Melodic/105-Sitar/Sitar.sfz) supplies the Indian lead notes.
 - [FreePats Spanish classical guitar](https://freepats.zenvoid.org/Guitar/acoustic-guitar.html), [FSBS Clean Electric Guitar](https://freepats.zenvoid.org/ElectricGuitar/clean-electric-guitar.html) and [Andrea Biasior’s YR Finger Bass](https://freepats.zenvoid.org/ElectricGuitar/clean-electric-bass.html) provide the guitar and electric bass notes.
 
 ## Verification
