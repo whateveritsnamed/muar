@@ -270,6 +270,32 @@ function checkHandoffs(){
   assert.equal(duo.score.outgoing,null)
   console.log('The lead survives live additions and the new kit enters on a downbeat.')
 }
+function checkBass(){
+  for(let g=0;g<genres.length;g++){
+    const p=new Muar(44100,bank,config(2,g))
+    let walking=0,steps=0
+    for(let f=0;f<influences.length;f++){
+      p.update({...config(f%5,g,f),seed:171*f+g,paused:true})
+      let prev
+      for(let i=0;i<512;i++){
+        checkStep(p)
+        const bass=p.voices.find(v=>v.kind===1)
+        if(!bass)continue
+        const n=bass.note
+        assert.ok(p.score.scale.includes((n-p.score.root+12)%12))
+        if(prev!==undefined){
+          const d=Math.abs(n-prev)
+          assert.ok(d<=7,genres[g].name+' bass jumped '+d+' semitones')
+          if(d>0&&d<=3)walking++
+          steps++
+        }
+        prev=n
+      }
+    }
+    if(genres[g].name==='Jazz')assert.ok(walking>steps*.5)
+  }
+  console.log('Bass lines move within a fifth and walk into the next chord.')
+}
 function checkEvolution(){
   for(let g=0;g<genres.length;g++)for(let speed=0;speed<evolution.length;speed++){
     const p=new Muar(44100,bank,config(g%5,g,g%influences.length,speed))
@@ -553,6 +579,7 @@ checkInstruments()
 checkBlends()
 checkDuets()
 checkHandoffs()
+checkBass()
 checkEvolution()
 checkUpdates()
 checkLiveEdits()

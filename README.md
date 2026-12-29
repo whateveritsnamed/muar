@@ -69,7 +69,9 @@ On devices with Media Session support, the previous and next track controls swit
 
 On the first press of **Play**, `unpack` decodes the samples in `BANK` and `buildInstruments` creates the synthesized voices and guitar overdrive. For instruments with several recorded notes, the sampler picks the closest pitch and transposes it using the measured tuning of that recording.
 
-`Arrangement` writes eight-bar phrases and keeps a short history of motifs and chord progressions. It chooses chords that fit the scale and moves individual notes as little as possible between chords. When you select influences, a second instrument answers the lead on held notes, takes a two-bar solo and hands the theme back. Strings and winds can join nearby notes in a single bow or breath by crossfading into the sustained part of the next recording.
+`Arrangement` writes eight-bar phrases and keeps a short history of motifs and chord progressions. It chooses chords that fit the scale and moves individual notes as little as possible between chords. The bass can take an inversion to keep the line in range. Jazz adds a walking bass that approaches the next chord by step.
+
+When you select influences, a second instrument can answer the lead on held notes, take a two-bar solo and hand the theme back. Strings and winds can join nearby notes in a single bow or breath by crossfading into the sustained part of the next recording.
 
 `Muar` sequences the notes on the audio clock and mixes six parts in stereo. Short reflections give the ensemble width while the bass stays centered. When a scale changes, notes shared by both scales can keep ringing. Starting a new piece fades the previous notes and echoes while the room sound decays naturally.
 

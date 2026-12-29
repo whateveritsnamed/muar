@@ -751,43 +751,67 @@ class Arrangement {
       hit(fill?'tom':'sh',4,fill?13-i:1,.076,.16,.042,.0007,(i-12)*.11,6300,.18,.04,lag)
     }
   }
+  bassPitch(degree,choices,moving){
+    const floor=this.low.bass==='cello'?36:this.low.bass==='upright'?30:28
+    const center=floor+7
+    let best=Infinity,note
+    // Choose an inversion if taking the root would jump out of the player's register.
+    const options=[...choices,degree,degree+4,degree+2]
+    for(let i=0;i<options.length;i++){
+      const pitch=this.pitch(options[i],0)
+      const first=pitch+12*Math.ceil((floor-pitch)/12)
+      for(let n=first;n<=floor+16;n+=12){
+        const distance=Math.abs(n-(this.lastBass??center))
+        const repeat=moving&&this.lastBass===n
+        const cost=distance+Math.abs(n-center)*.47+i*(moving?1.6:8)+(repeat?11:0)+(distance>7?70:0)
+        if(cost<best){
+          best=cost
+          note=n
+        }
+      }
+    }
+    this.lastBass=note
+    return note
+  }
   bass(i,bar,degree,next,lag){
     const g=this.low,name=g.name,pattern=g.low
-    const jazz=name==='Jazz',slow=g.quiet||name==='Cinematic'
-    const approach=this.part%2&&degree!==next&&!slow
-    const passing=approach&&i===15
-    if(!pattern.includes(i)&&!passing)return
     const index=pattern.indexOf(i)
-    let offset=0
-    if(passing)offset=next-degree-1
-    else if(jazz)offset=[0,bar%2?4:2,bar%2?2:4,degree===next?2:next-degree-1][index]
-    else if(i>=8&&(this.part+bar)%3===1)offset=i===pattern.at(-1)?4:2
-    else if(index>0&&this.part>=2&&index%3===1)offset=7
-    let midi=this.pitch(degree+offset,0)
-    const floor=g.bass==='cello'?36:jazz?31:28
-    if(midi<floor)midi+=12
-    if(midi>47)midi-=12
-    const steps=passing?1:(pattern[index+1]??(approach?15:16+pattern[0]))-i
-    const length=this.q*steps*(slow? .95:name==='Techno'? .84:i%2? .63:.9)
-    const gain=slow? .42:jazz? .362:name==='Rock'? .34:name==='Hip-Hop'? .285:i%2? .205:.32
-    const accent=index===0?1:passing? .59:slow? .71:.87
-    this.tone(g.bass,1,midi,gain*accent,length,0,lag,slow? .25:.045)
+    if(index<0)return
+    const jazz=name==='Jazz',slow=g.bass==='cello'
+    if(!index&&!bar&&!this.player.s.evolution)this.lastBass=null
+    const turn=(this.figure+this.part+bar)%3
+    const last=index===pattern.length-1
+    const passing=index&&last&&i>=12&&(jazz||degree!==next&&turn!==0)
+    let choices=[]
+    if(passing)choices=[next-1,next+1]
+    else if(index&&jazz)choices=i===4&&turn===1?[degree+1,degree+2]:i===4?[degree+2,degree+4]:[degree+4,degree+2]
+    else if(index&&slow&&(!last||turn!==0))choices=turn===1?[degree+2]:[degree+4]
+    else if(index&&i>=6&&(i===8&&turn===1||last&&turn===2||i===10&&turn===0))choices=[degree+4,degree+2]
+    const moving=choices.length>0
+    const midi=this.bassPitch(degree,choices,moving)
+    const end=pattern[index+1]??16+pattern[0]
+    const steps=end-i+this.swing(end)-this.swing(i)
+    const length=this.q*steps*(slow? .92:name==='Techno'? .81:i%2? .63:.87)
+    const gain=slow? .374:jazz? .305:name==='Rock'? .299:name==='Hip-Hop'? .235:i%2? .172:.288
+    const accent=index===0?1:passing? .73:slow? .76:.86
+    this.tone(g.bass,1,midi,gain*accent,length,0,lag,slow? .22:.052)
   }
   chord(degree){
     const g=this.backing.name
-    const root=this.pitch(degree,1)
-    if(g==='Rock')return [root,root+7,root+12]
+    const root=this.pitch(degree,0)
+    const power=g==='Rock'
     const rich=['Jazz','Lo-Fi','Hip-Hop','House','Electronic','Ambient'].includes(g)
-    const notes=[root,this.pitch(degree+2,1),root+7]
-    const seventh=this.pitch(degree+6,1)
+    const notes=power?[root,root+7]:[root,this.pitch(degree+2,0),root+7]
+    const seventh=this.pitch(degree+6,0)
     if(rich&&seventh-root>=10)notes.push(seventh)
-    const center=this.form===1?62:59
+    const center=power?51:this.form===1?62:59
     let best=Infinity,voicing
     // Test inversions and open voicings. Leave extra room between low notes.
     while(notes[0]<center-11)notes.push(notes.shift()+12)
     while(notes[0]<=center+1){
-      for(const open of [false,true]){
+      for(const open of power?[false]:[false,true]){
         const trial=notes.slice()
+        if(power)trial.push(trial[0]+12)
         if(open)trial.push(trial.splice(1,1)[0]+12)
         if(trial.some((n,j)=>j&&n-trial[j-1]<2))continue
         const cost=trial.reduce((sum,n,j)=>{
@@ -808,16 +832,20 @@ class Arrangement {
     const figures=[
       [0,1,2,1,0,null,2,null],
       [0,null,2,1,2,null,1,null],
-      [0,2,1,null,0,1,2,1]
+      [0,2,1,null,0,1,2,1],
+      [0,null,null,2,null,1,null,null]
     ]
-    const choice=(this.figure+this.part+bar%2)%figures.length
+    const choice=bar===3||bar===7?3:(this.figure+this.part+bar%2)%3
     const note=figures[choice][i/2]
     if(note==null||bar===7&&i>8)return
     const accent=i===0||i===8
-    const velocity=(accent? .31:.22)*(bar%2?1.12:1)
-    const hold=this.q*(accent?5.8:3.4)
-    this.tone(this.keys,2,this.voicing[note],velocity,hold,-.36+note*.13,lag,.32)
-    if(i===8&&bar%2)this.tone(this.keys,2,this.voicing[(note+1)%3],.19,hold,.08,lag+.025,.35)
+    const velocity=(accent? .263:.179)*(bar%2? .91:1)
+    const hold=this.q*Math.min(16-i,accent?7.2:4.7)
+    this.tone(this.keys,2,this.voicing[note],velocity,hold,-.36+note*.13,lag,.31)
+    if(choice===3&&!i){
+      this.tone(this.keys,2,this.voicing[1],.154,hold,-.13,lag+.032,.38)
+      this.tone(this.keys,2,this.voicing[2],.173,hold,.04,lag+.054,.38)
+    }
   }
   accompany(i,bar,lag,sustain){
     const g=this.backing,name=g.name
@@ -836,15 +864,19 @@ class Arrangement {
     const touch=gain*(!i?1:i<8? .69:.83)*(bar%2?1.06:.92)
     const roll=rock? .004:long? .028:.012
     for(let j=0;j<notes.length;j++){
+      const tied=this.keys==='strings'&&(j===0||j===notes.length-1)
+      if(tied&&i)continue
       const pan=(j/(notes.length-1)-.5)*1.37
       const strum=(rock&&i%4?notes.length-1-j:j)*roll+this.random()*.006
-      this.tone(this.keys,2,notes[j],touch,this.q*steps,pan,lag+strum,long? .64:rock? .11:.29)
+      const duration=tied?15.7:steps
+      const tail=long?Math.min(.5,this.q*2.7):rock? .11:.29
+      this.tone(this.keys,2,notes[j],touch,this.q*duration,pan,lag+strum,tail)
     }
   }
   harmony(i,bar,degree,lag,thin){
     const g=this.backing,name=g.name,f=this.chordColor
     if(!i){
-      if(!bar)this.voicing=[]
+      if(!bar&&!this.player.s.evolution)this.voicing=[]
       this.voicing=this.chord(degree)
     }
     const notes=this.voicing
@@ -852,14 +884,14 @@ class Arrangement {
     const change=!bar||degree!==this.chords[bar-1]
     const sustain=g.dance&&change
     if(!thin)this.accompany(i,bar,lag,sustain)
-    if(i===0&&change&&(sustain||this.part%2||this.form===1||classical||name==='Cinematic')){
+    if(i===0&&change&&this.keys!=='strings'&&(sustain||this.part%2||this.form===1||classical||name==='Cinematic')){
       const layer=g.dance&&name!=='House'?'silk':'strings'
       const length=this.q*(this.chords[bar+1]===degree?29:14)
       const second=this.pitch(degree+1,2)
       const ninth=second+(second<60?12:0)
       const clear=second-this.pitch(degree,2)===2&&notes.every(n=>Math.abs(ninth-n)>1)
-      this.tone(layer,2,notes[0],.115,length,-.46,lag,.44)
-      this.tone(layer,2,sustain&&clear?ninth:notes[2],.097,length,.46,lag+.04,.44)
+      this.tone(layer,2,notes[0],.096,length,-.46,lag,.44)
+      this.tone(layer,2,sustain&&clear?ninth:notes[2],.08,length,.46,lag+.04,.44)
     }
     if(f.color&&!thin&&bar%2===0&&i===f.accents[(bar+this.version)%f.accents.length]){
       const note=notes[(i+bar)%notes.length]
