@@ -153,6 +153,9 @@ h1{font-size:clamp(2rem,min(5.5vw,10svh),6.6rem);letter-spacing:-.066em;font-wei
 h2{font-size:1.36rem;font-weight:700;line-height:1.3;letter-spacing:-.04em}
 #mixerHead,.mix-row,.stepper{display:flex;align-items:center;justify-content:space-between}
 #mixerHead{margin-right:-9px;min-height:44px}
+#newTrack{min-width:44px;height:44px;margin-left:auto;gap:8px;padding:0 12px;border-radius:22px;letter-spacing:-.02em;font-weight:600;font-size:.89rem}
+#newTrack svg{width:18px;height:18px}
+@media(max-width:310px){#newTrack span{display:none}}
 #reset svg{width:19px;height:19px}
 .mix-row{min-height:var(--row-height);gap:6px;font-size:1.03rem;letter-spacing:-.026em}
 .stepper{gap:0;margin-right:-7px}
@@ -213,6 +216,7 @@ h2{font-size:1.36rem;font-weight:700;line-height:1.3;letter-spacing:-.04em}
 <svg style="position:absolute;width:0;height:0;overflow:hidden" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
 <defs>
 <symbol id="i-back" viewBox="0 0 24 24"><path d="M3 4v6h6M3.5 10a8.6 8.6 0 1 1 1.1 7"/></symbol>
+<symbol id="i-shuffle" viewBox="0 0 24 24"><path d="M3 6h2c5.5 0 8.5 12 13 12h3m-3-3 3 3-3 3M3 18h2c2 0 3.6-1.6 5-3.6m4-5C15.5 7.3 17 6 18 6h3m-3-3 3 3-3 3"/></symbol>
 <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
 <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
 </defs>
@@ -229,6 +233,7 @@ h2{font-size:1.36rem;font-weight:700;line-height:1.3;letter-spacing:-.04em}
         <section id="mixer" aria-labelledby="mixerTitle">
           <div id="mixerHead" class="item" style="--order:1">
             <h2 id="mixerTitle">Mixer</h2>
+            <button id="newTrack" aria-label="New track" title="New track (N)"><svg aria-hidden="true"><use href="#i-shuffle"/></svg><span>New track</span></button>
             <button id="reset" class="icon" aria-label="Reset settings" title="Reset settings" disabled><svg aria-hidden="true"><use href="#i-back"/></svg></button>
           </div>
           <div class="mix-row item" style="--order:2" role="group" aria-labelledby="tempoLabel">
@@ -507,6 +512,8 @@ class Arrangement {
     this.colors=s.influence.map(i=>influences[i])
     this.seed=[s.mood,...s.genre,31,...s.influence].reduce((a,b)=>(Math.imul(a,31)+b)>>>0,s.seed)
     this.scale=this.sharedScale()
+    // Choose a neighboring key on the circle of fifths, in the bass section's range.
+    this.root=24+(s.root+this.choose([0,5,-5,2,-2]))%12
     const stable=this.scale.map((_,i)=>this.pitch(i+4,0)-this.pitch(i,0)===7)
     this.progressions=progressions.filter(path=>path.every(i=>stable[i]))
     this.progress=0
@@ -621,7 +628,7 @@ class Arrangement {
   }
   pitch(degree,octave){
     const scale=this.scale
-    return this.player.s.root+12*(octave+Math.floor(degree/7))+scale[(degree%7+7)%7]
+    return this.root+12*(octave+Math.floor(degree/7))+scale[(degree%7+7)%7]
   }
   tone(id,kind,midi,level,length,pan,lag,tail=.12,slide=0){
     const p=this.player
@@ -814,7 +821,7 @@ class Arrangement {
     const low=this.lead.name==='Rock'||this.lead.name==='Ambient'
     const center=(low?61:65)+(bar===4||bar===5?3:0)+(this.form===2?2:0)
     const previous=this.lastNote
-    const middle=previous?.n??Math.round((center-this.player.s.root)*7/12)
+    const middle=previous?.n??Math.round((center-this.root)*7/12)
     const reverse=answer||bar===6&&this.part>=2
     const direction=reverse===this.bridge?1:-1
     const goal=answer?this.contour.at(-1):this.contour[0]
@@ -1463,10 +1470,14 @@ function defaultLevels(mood,genre){
   if(genre.every(i=>genres[i].quiet))levels[0]=levels[4]=0
   return levels
 }
+function trackSeed(previous){
+  const seed=1+Math.floor(Math.random()*1e8)
+  return seed===previous?seed+1:seed
+}
 function newPreset(mood,genre){
   const levels=defaultLevels(mood,genre)
   return {...moods[mood],mood,genre,influence:[0],evolution:2,levels,bpm:defaultBpm(mood,genre),
-    trim:average(genre,'trim'),motion:average(genre,'motion'),swing:average(genre,'swing'),seed:1+Math.floor(Math.random()*1e8)}
+    trim:average(genre,'trim'),motion:average(genre,'motion'),swing:average(genre,'swing'),seed:trackSeed()}
 }
 function toggleSelection(key,ids,index){
   if(key==='influence'&&index===0)return [0]
@@ -1541,7 +1552,7 @@ function restoreSelection(){
   const genre=savedIds(genres,saved?.genre)
   const influence=savedIds(influences,saved?.influence).filter(i=>i!==0)
   const speed=evolution.findIndex(e=>e.name===saved?.evolution)
-  const mix=preset(mood<0?0:mood,genre.length?genre:[1])
+  const mix=preset(mood<0?0:mood,genre.length?genre:[genres.findIndex(g=>g.name==='Classical')])
   if(influence.length)mix.influence=influence
   if(speed>=0)mix.evolution=speed
   return mix
@@ -1827,6 +1838,14 @@ function showMixer(){
   $('reset').disabled=isDefaultMix()
 }
 function commitMix(){showMixer();syncAudio();saveMix()}
+function newTrack(){
+  state.seed=trackSeed(state.seed)
+  syncAudio()
+  if(isOpen('menu')){
+    soften($('newTrack').querySelector('svg'),[{transform:'rotate(0)'},{transform:'rotate(360deg)'}],460)
+  }else if(!playing)notify('New track ready')
+}
+$('newTrack').onclick=newTrack
 $('reset').onclick=()=>{
   const {mood,genre}=state
   state.bpm=defaultBpm(mood,genre)
@@ -1845,6 +1864,8 @@ document.addEventListener('keydown',e=>{
     const active=$('play')
     press(active);release(active)
     toggleMusic()
+  }else if(e.code==='KeyN'&&!openSelector&&!e.repeat){
+    newTrack()
   }else if(!isOpen('menu')){
     if(e.code==='KeyF'&&!e.repeat)toggleScreen()
     if(e.key==='ArrowRight')next()

@@ -1,6 +1,6 @@
 # README
 
-muar generates instrumental music in your browser. Choose a [mood](#moods), combine genres and influences, then press **Play**. The beat and melody gradually change as you listen.
+muar generates instrumental music in your browser. Choose a [mood](#moods), combine genres and influences, then press **Play**. The beat and melody gradually change as you listen. Choose **New track** in the mixer to hear another piece with the same settings.
 
 Open a local copy of [index.html](index.html) in a browser. The file includes the HTML, CSS, JavaScript, audio samples and fonts. Playback works offline without a build step or a local server. The interface uses English and a dark theme on every device.
 
@@ -8,15 +8,15 @@ The mesh starts moving on a white background. A soft wave of color deepens into 
 
 ## Moods
 
-On your first visit, the player opens on **Focus** with **House**, **Neutral** and **Normal** selected. Open the menu in the top right corner and choose **Mood**. Exactly one mood is active at a time. It sets the tonal center, density of the arrangement, room sound and background.
+On your first visit, the player opens on **Focus** with **Classical**, **Neutral** and **Normal** selected. The music starts with piano and strings at 84 BPM. Open the menu in the top right corner and choose **Mood**. Exactly one mood is active at a time. It sets a family of related keys, density of the arrangement, room sound and background.
 
-| Mood | House BPM | Main color | Motion |
+| Mood | Classical BPM | Main color | Motion |
 | --- | --- | --- | --- |
-| Focus | 118 | Amber | Colors expand and contract around a steady center. |
-| Relax | 104 | Emerald green | Broad waves roll gently from left to right. |
-| Flow | 124 | Azure blue | Diagonal ribbons sweep upward. |
-| Energy | 128 | Scarlet | Two moving swirls spin in opposite directions. |
-| Night | 112 | Deep violet | Pools of light slowly orbit a dark center. |
+| Focus | 84 | Amber | Colors expand and contract around a steady center. |
+| Relax | 75 | Emerald green | Broad waves roll gently from left to right. |
+| Flow | 88 | Azure blue | Diagonal ribbons sweep upward. |
+| Energy | 90 | Scarlet | Two moving swirls spin in opposite directions. |
+| Night | 80 | Deep violet | Pools of light slowly orbit a dark center. |
 
 ## Genres and influences
 
@@ -28,7 +28,7 @@ The influences are musical interpretations. Several instruments combine the atta
 
 Both lists stay open while you mix. Tap a checked option to remove it. Tap the same menu row again to return to the mixer. Changes take effect on the next beat during playback. Switching moods keeps your genres and influences.
 
-Try **Hip-Hop** with **Jazz** and uncheck **House**. Add **Italian** and **Greek** to hear mandolin and bouzouki phrases over the shared groove.
+Try **Hip-Hop** with **Jazz** and uncheck **Classical**. Add **Italian** and **Greek** to hear mandolin and bouzouki phrases over the shared groove.
 
 ## Evolution
 
@@ -45,17 +45,19 @@ With evolution on, the theme develops in eight-bar phrases. The third phrase shi
 
 ## Controls
 
+- **New track** generates another arrangement without changing the selections, tempo or levels. During playback it starts on the next beat. While paused it waits for **Play**.
 - **Tempo** changes the tempo in steps of 1 BPM, from 60 to 180 BPM.
 - **Bass**, **Chords**, **Melody** and **Drums** each have five levels and an **Off** setting. **Drums** controls the kit and extra percussion together. It starts off for Classical, Ambient and their combination.
 - **Reset settings** restores the default tempo and levels for the current mood and genre selection.
 
 muar saves your mood, genres, influences and evolution speed in the browser’s `localStorage`. Each combination of mood and genres keeps its own tempo and mixer levels. **Reset settings** clears the saved mix for that combination only.
 
-When you return, the player restores your settings and waits for you to press **Play**. If the browser blocks storage, your changes still work for the current page session.
+When you return, the player restores your settings and waits for you to press **Play**. Reloading the page generates a fresh track. If the browser blocks storage, your changes still work for the current page session.
 
 | Key | Action |
 | --- | --- |
 | Space | Play or pause when no button has focus. |
+| N | Generate a new track from the player or mixer. |
 | ← / → | Switch moods when the menu is closed. |
 | Arrow keys | Move between options in an open list. |
 | F | Enter or leave full screen where supported when the menu is closed. |
@@ -90,6 +92,6 @@ Run `node tests/music.js` to check the audio engine, melodic phrasing, stereo wi
 
 Run `node tests/music.js --sweep` for a longer check of all 5,237,760 combinations of mood, genres and influences. It checks the notes and instrument assignments in one eight-bar phrase per selection. The regular run samples 5,120 selections for this check.
 
-Open [index.html](index.html) and play **Focus** with only **House** selected. Set the tempo to 120 BPM and turn **Bass** off. Add **Jazz**, select two influences and set **Evolution** to **Fast**. Switch to **Night** and reload. Check that playback is paused and all four selections are restored.
+Open [index.html](index.html) and play **Focus** with only **House** selected. Set the tempo to 120 BPM and turn **Bass** off. Press **New track** and check that the music changes with the tempo still at 120 BPM and bass still off. Add **Jazz**, select two influences and set **Evolution** to **Fast**. Switch to **Night** and reload. Check that playback is paused and all four selections are restored.
 
 Switch back to **Focus** and remove **Jazz**. Check that the tempo returns to 120 BPM and the bass is off. Press **Reset settings** and reload. Check that the player keeps 118 BPM and bass level 4 while retaining the two influences and **Fast**.

@@ -238,6 +238,37 @@ function checkUpdates(){
   assert.equal(p.target[0]+p.target[4],0)
   assert.equal(p.bpm,p.s.bpm)
 }
+function checkTracks(){
+  const settings=config(0,6)
+  const p=new Muar(48000,bank,settings)
+  const keys=new Set(),phrases=new Set()
+  function melody(seed){
+    p.update({...settings,seed,paused:true})
+    keys.add(p.score.root)
+    const notes=[]
+    for(let i=0;i<128;i++){
+      checkStep(p)
+      if(p.voices.some(v=>v.kind===3))notes.push([i,p.score.lastNote.midi])
+    }
+    return JSON.stringify(notes)
+  }
+  for(let i=1;i<=64;i++)phrases.add(melody(i*1591))
+  assert.equal(phrases.size,64)
+  assert.equal(keys.size,5)
+  assert.equal(melody(1591),phrases.values().next().value)
+  const source=script.slice(script.indexOf('function newTrack()'),script.indexOf("$('newTrack').onclick="))
+  const action=vm.compileFunction(presets+source+';newTrack()',['state','syncAudio','playing','isOpen'])
+  const next={...settings}
+  let sent
+  action(next,()=>{sent=next.seed},true,()=>false)
+  assert.ok(Number.isInteger(sent)&&sent!==settings.seed)
+  assert.deepEqual(next,{...settings,seed:sent})
+  p.update(next)
+  checkStep(p)
+  assert.equal(p.s.seed,sent)
+  assert.equal(p.tick,1)
+  console.log('New tracks, repeatable melodies, key variety and preserved mixer settings verified.')
+}
 function checkTails(){
   const rate=48000,p=new Muar(rate,bank,config(1,8))
   const left=new Float32Array(128),right=new Float32Array(128)
@@ -275,9 +306,14 @@ function checkSettings(){
   const start=vm.compileFunction(source+';return {state,preset,setStep,saveMix,saveSelection,isDefaultMix}',
     ['localStorage','moods','genres','influences','evolution'])
   const load=(store=storage)=>start(store,moods,genres,influences,evolution)
+  const welcome=load()
+  assert.deepEqual(welcome.state.genre,[6])
+  assert.equal(welcome.state.bpm,84)
+  assert.equal(welcome.state.levels[0],0)
+  assert.equal(data.size,0)
+  data.set('muar.v1.selection',JSON.stringify({mood:'Focus',genre:['House']}))
   const first=load()
   assert.equal(first.state.bpm,118)
-  assert.equal(data.size,0)
   first.state.bpm=120
   first.setStep(first.state,1,0)
   first.saveMix()
@@ -308,16 +344,18 @@ function checkSettings(){
   data.set('muar.v1.selection','{')
   data.set('muar.v1.mix.Focus|House',JSON.stringify({bpm:999,steps:{Bass:-1,Melody:2.5,Drums:'0'}}))
   assert.ok(load().isDefaultMix())
+  assert.deepEqual(load().preset(0,[1]).levels,newPreset(0,[1]).levels)
+  assert.equal(load().preset(0,[1]).bpm,118)
   data.set('muar.v1.selection',JSON.stringify({mood:9,genre:[],influence:['Neutral','Greek','Unknown'],evolution:false}))
   assert.deepEqual(load().state.influence,[2])
-  assert.deepEqual(load().state.genre,[1])
+  assert.deepEqual(load().state.genre,[6])
   const blocked=()=>{throw new Error('Storage unavailable')}
   const session=load({getItem:blocked,setItem:blocked,removeItem:blocked})
   session.saveSelection()
   session.saveMix()
   session.state.bpm=180
   session.saveMix()
-  assert.equal(session.preset(0,[1]).bpm,180)
+  assert.equal(session.preset(0,[6]).bpm,180)
   console.log('Settings, independent mixes, reset, invalid data and blocked storage verified.')
 }
 function meshRenderer(mood){
@@ -389,6 +427,7 @@ checkInstruments()
 checkBlends()
 checkEvolution()
 checkUpdates()
+checkTracks()
 checkTails()
 checkSettings()
 checkMeshIntro()
