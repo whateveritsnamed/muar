@@ -77,7 +77,7 @@ When you select influences, a second instrument can answer the lead on held note
 
 The accompaniment follows the soloist's phrasing. Classical piano can fill a rest with a rising and falling arpeggio. Jazz piano leaves more space in its voicings when the lead comes in. Rock guitar alternates full downstrokes with lighter upstrokes and lets a chord ring at the end of a phrase.
 
-`Muar` sequences the notes on the audio clock and mixes six parts in stereo. Short reflections give the ensemble width while the bass stays centered. When a scale changes, notes shared by both scales can keep ringing. Starting a new piece fades the previous notes and echoes while the room sound decays naturally.
+`Muar` sequences the notes on the audio clock and mixes six parts in stereo. Cubic interpolation resamples each recording. Short reflections arrive from both sides of the room before the longer reverberation builds up. Low frequencies stay near the center. A linked compressor and peak limiter apply the same gain to both channels to preserve the stereo image. When a scale changes, notes shared by both scales can keep ringing. Starting a new piece fades the previous notes and echoes while the room sound decays naturally.
 
 `initialize` connects the engine to Web Audio through an `AudioWorkletNode`. If the worklet cannot start, it calls `createScriptProcessor` instead.
 

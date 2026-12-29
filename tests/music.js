@@ -570,6 +570,62 @@ function checkTracks(){
   assert.equal(p.tick,1)
   console.log('New tracks, repeatable melodies, key variety and preserved mixer settings verified.')
 }
+function checkSampler(){
+  const rate=48000,wave=t=>Math.sin(t*Math.PI/3)
+  const data=Float32Array.from({length:2400},(_,i)=>wave(i))
+  const cfg={...config(0,6),levels:[0,0,100,0,0,0]}
+  const p=new Muar(rate,{sample:{rate:24000,L:data,R:data,root:60}},cfg)
+  let cubic=0,linear=0
+  for(let i=1;i<data.length-2;i++){
+    const target=wave(i+.5)
+    cubic+=(target-p.interpolate(data,i,.5))**2
+    linear+=(target-(data[i]+data[i+1])*.5)**2
+  }
+  assert.ok(cubic<linear*.05)
+  p.phase=rate
+  p.hit('sample',2,60,3,.1,.02,.0001,.6)
+  const left=new Float32Array(5000),right=left.slice()
+  p.render(left,right)
+  assert.ok(right.some(v=>Math.abs(v)>.9))
+  for(let i=0;i<right.length;i++){
+    assert.ok(Math.abs(right[i])<=.941)
+    assert.ok(Math.abs(right[i]-2*left[i])<1e-6,'Limiting shifted the stereo image')
+  }
+  console.log('Cubic resampling and linked stereo peak control verified.')
+}
+function checkRoom(){
+  for(const [rate,pan] of [[44100,-.8],[48000,.8],[96000,0]]){
+    const data=new Float32Array(96)
+    data[12]=.24
+    const response=send=>{
+      const state={...config(0,6),levels:[0,0,100,0,0,0]}
+      const p=new Muar(rate,{impulse:{rate,L:data,R:data,root:60}},state)
+      const l=new Float32Array(rate*3),r=l.slice()
+      p.phase=rate*4
+      p.hit('impulse',2,60,1,.05,.01,.00001,pan,22000,send)
+      p.render(l,r)
+      return [l,r]
+    }
+    const [l,r]=response(1),[dryL,dryR]=response(0)
+    let first=0,earlyL=0,earlyR=0,tail=0,end=0
+    for(let i=0;i<l.length;i++){
+      const a=l[i]-dryL[i],b=r[i]-dryR[i]
+      const energy=a*a+b*b
+      if(!first&&energy>1e-12)first=(i-12)/rate
+      if(i<rate*.04){
+        earlyL+=a*a
+        earlyR+=b*b
+      }
+      if(i>=rate*.05&&i<rate*.6)tail+=energy
+      if(i>=rate*2)end+=energy
+    }
+    assert.ok(first>.006&&first<.009)
+    assert.ok(earlyL>0&&earlyR>0&&tail>1e-5)
+    if(pan)assert.ok((earlyR-earlyL)*pan>0)
+    assert.ok(end<tail*1e-5,'Room tail failed to decay')
+  }
+  console.log('Early reflections, stereo direction and room decay verified at three sample rates.')
+}
 function checkTails(){
   const rate=48000,p=new Muar(rate,bank,config(1,8))
   const left=new Float32Array(128),right=new Float32Array(128)
@@ -753,6 +809,8 @@ checkEvolution()
 checkUpdates()
 checkLiveEdits()
 checkTracks()
+checkSampler()
+checkRoom()
 checkTails()
 checkSettings()
 checkMeshIntro()

@@ -1225,7 +1225,12 @@ class Muar {
       a:new Float32Array(Math.round(t*rate)),p:0,y:0
     }))
     this.all=[.0031,.0049,.0077,.0117].map(t=>({a:new Float32Array(Math.round(t*rate)),p:0}))
-    this.roomBass=0
+    const size=2**Math.ceil(Math.log2(rate*.035))
+    this.wallL=new Float32Array(size)
+    this.wallR=new Float32Array(size)
+    this.earlyTimes=[.0071,.0103,.0137,.0169,.0203,.0241,.0277,.0319].map(t=>Math.round(t*rate))
+    this.wallIndex=0
+    this.roomBassL=this.roomBassR=this.wallToneL=this.wallToneR=0
     this.oldL=this.oldR=this.dcL=this.dcR=0
     this.score=new Arrangement(this)
     this.trim=state.trim
@@ -1328,6 +1333,12 @@ class Muar {
     if(Math.abs(this.bpm-this.s.bpm)<.04)this.bpm=this.s.bpm
     this.phase+=this.score.step()*this.fs
   }
+  interpolate(samples,i,x){
+    const a=samples[i],b=samples[i+1]
+    if(!i||i+2>=samples.length)return a+x*(b-a)
+    const slope=(b-samples[i-1])*.5,next=(samples[i+2]-a)*.5
+    return a+x*(slope+x*(3*(b-a)-2*slope-next+x*(slope+next-2*(b-a))))
+  }
   render(left,right) {
     const rate=this.fs, total=left.length,arr=this.voices,levels=this.mix,goal=this.target
     const e=1-Math.exp(-11/rate), r=1-Math.exp(-7/rate), d=1-Math.exp(-11/rate)
@@ -1336,7 +1347,9 @@ class Muar {
       this.nextTap=delTime
       this.tapMix=0
     }
-    const low=1-Math.exp(-this.P*215)
+    const low=1-Math.exp(-this.P*198),absorb=1-Math.exp(-this.P*6300)
+    const wallL=this.wallL,wallR=this.wallR,mask=wallL.length-1,t=this.earlyTimes
+    const rise=1-Math.exp(-1/(rate*.028)),fall=1-Math.exp(-1/(rate*.205))
     const fk=1-Math.exp(-this.P*2870), damp=1-Math.exp(-this.P*4380)
     const dc=Math.exp(-this.P*22),bend=Math.exp(-1/(rate*.048)),attack=1-Math.exp(-370/rate)
     for(let k=0;k<total;k++){
@@ -1351,7 +1364,7 @@ class Muar {
       // Clear pitched repeats once their return is silent, keeping the room tail.
       if(previousBlend<.5&&this.blend>=.5)this.delay.fill(0)
       this.duck+=(this.dip*levels[0]-this.duck)*attack
-      let l=0,h=0,send=0,dl=0,dr=0
+      let l=0,h=0,sendL=0,sendR=0,dl=0,dr=0
       for(let v=arr.length-1;v>=0;v--){
         let p=arr[v],a=p.age++,b=p.buf
         if(a<0)continue
@@ -1376,13 +1389,14 @@ class Muar {
         const ii=p.pos|0, frac=p.pos-ii, power=env*levels[p.kind]*(1-this.duck*p.duck)
         p.pos+=p.ratio*(1-p.slide)
         if(p.slide)p.slide=Math.abs(p.slide)>.00001?p.slide*bend:0
-        p.lowL+=p.k*(b.L[ii]+frac*(b.L[ii+1]-b.L[ii])-p.lowL)
-        p.lowR+=p.k*(b.R[ii]+frac*(b.R[ii+1]-b.R[ii])-p.lowR)
+        const source=this.interpolate(b.L,ii,frac)
+        p.lowL+=p.k*(source-p.lowL)
+        p.lowR+=p.k*((b.L===b.R?source:this.interpolate(b.R,ii,frac))-p.lowR)
         p.outL+=p.k*(p.lowL-p.outL)
         p.outR+=p.k*(p.lowR-p.outR)
         const vl=p.l*p.outL*power,vr=p.r*p.outR*power
         if((this.window&3)===0)this.energy[p.band]+=vl*vl+vr*vr
-        l+=vl;h+=vr;send+=(vl+vr)*.5*p.send;dl+=p.echo*vl;dr+=p.echo*vr
+        l+=vl;h+=vr;sendL+=vl*p.send;sendR+=vr*p.send;dl+=p.echo*vl;dr+=p.echo*vr
       }
       if(++this.window>=this.measureLen){
         if(this.meter){
@@ -1415,22 +1429,28 @@ class Muar {
       this.dIdx=(this.dIdx+1)%rate
       const fx=this.room*1.35
       l+=this.dL*fx;h+=this.dR*fx
-      send+=(this.dL+this.dR)*.31
-      // Use alternating diffuser taps for early reflections, keeping the bass centered.
-      this.roomBass+=low*(send-this.roomBass)
-      send-=this.roomBass*.83
-      let earlyL=0,earlyR=0
+      // Short, directional reflections precede the diffuse tail. Keep the low end centered.
+      sendL+=this.dL*.62
+      sendR+=this.dR*.62
+      this.roomBassL+=low*(sendL-this.roomBassL)
+      this.roomBassR+=low*(sendR-this.roomBassR)
+      const w=this.wallIndex
+      wallL[w]=this.wallToneL+=absorb*(sendL-.89*this.roomBassL-this.wallToneL)
+      wallR[w]=this.wallToneR+=absorb*(sendR-.89*this.roomBassR-this.wallToneR)
+      this.wallIndex=(w+1)&mask
+      const earlyL=.45*wallL[(w-t[0])&mask]+.29*wallR[(w-t[3])&mask]-.22*wallL[(w-t[4])&mask]+.17*wallR[(w-t[7])&mask]
+      const earlyR=.43*wallR[(w-t[1])&mask]+.31*wallL[(w-t[2])&mask]+.22*wallR[(w-t[5])&mask]-.17*wallL[(w-t[6])&mask]
+      const spread=.76+fx*.28
+      l+=earlyL*spread
+      h+=earlyR*spread
+      const pre=(w-t[3])&mask
+      let send=(wallL[pre]+wallR[pre])*.5
       for(let i=0;i<4;i++){
         const ap=this.all[i],tap=ap.a[ap.p],y=tap-.61*send
-        if(i%2)earlyL+=tap
-        else earlyR+=tap
         ap.a[ap.p]=send+.61*y
         if(++ap.p===ap.a.length)ap.p=0
         send=y
       }
-      const spread=.29+fx*.22
-      l+=earlyL*spread
-      h+=earlyR*spread
       const T=this.taps
       let sum=0
       for(let i=0;i<8;i++){
@@ -1447,11 +1467,15 @@ class Muar {
       h+=(T[1].y+T[6].y+T[5].y-T[7].y)*fx*.69
       const a=l-this.oldL+dc*this.dcL,b=h-this.oldR+dc*this.dcR
       this.oldL=l;this.oldR=h;this.dcL=a;this.dcR=b
-      const peak=Math.max(Math.abs(a),Math.abs(b))
-      this.env+=(peak-this.env)*(peak>this.env?e:r*.46)
-      const gain=this.trim*1.64/Math.max(1,.79+this.env*.85)
-      left[k]=.94*Math.tanh(gain*a)
-      right[k]=.94*Math.tanh(gain*b)
+      // Link both channels so loud transients keep their stereo position.
+      const peak=Math.max(Math.abs(a),Math.abs(b)),drive=this.trim*1.49
+      const level=peak*drive
+      this.env+=(level-this.env)*(level>this.env?rise:fall)
+      const gain=drive/Math.max(1,.82+this.env*.74)
+      const loud=peak*gain
+      const linked=loud<=.56?gain:(.56+.38*Math.tanh((loud-.56)/.38))/peak
+      left[k]=linked*a
+      right[k]=linked*b
     }
   }
 }
