@@ -85,6 +85,8 @@ The acoustic kit cycles through separate recordings of the same strokes. The pla
 
 The bass player and drummer share a two-bar gesture. Both listen for the soloist's accent, ease off under a busy run and come forward in the gaps. A separate seeded sequence varies their touch without changing the melody.
 
+The double bass can dig in on an accent. Rock bass keeps a pick or fingerstyle sound for the whole eight-bar phrase. On repeated notes the player favors a different pluck and can damp a weak upbeat early. An alternate recording must cover the note and its release at the requested pitch.
+
 Each soloist remembers recent rhythms, including phrases that return on another beat. Longer notes, accents from the selected influence and cues from the rhythm section help shape the next emphasis. Timing and intensity move together across the line. A two-note answer can keep its accent and change the touch, avoiding a predictable alternation. A separate seeded sequence keeps these performance choices independent of the composition.
 
 Guests can lean into a grace note, shift the emphasis between two quick strokes or change the depth of a bend. Once the theme starts developing, a turn can use the scale step above or below the main note. The answering player leaves more space after an emphatic attack and comes in sooner after a gentle one.
@@ -119,7 +121,7 @@ The following recordings are dedicated to the public domain under [CC0 1.0](http
 - [Versilian Community Sample Library](https://github.com/sgossner/VCSL/tree/7f9e4b50cf48d03092cbcb8091c77bc67cd81409) provides Steinway B grand piano, tenor saxophone, concert and folk harps, strumstick, đàn tranh, balafon, cajón, darbuka, bongo, bass drum, snare, cymbal, hi-hat and shaker recordings.
 - [FreePats Button Accordion HN](https://github.com/freepats/button-accordion-HN/tree/d70d16456fd99305d1c24c612b205ab38846eb0f) provides Jeff Stauffer's Hohner accordion recordings. Matching sections of each note were crossfaded to extend the sustain without repeating the attack.
 - [Dr. Narayan Bhagawan Raikar's sitar](https://github.com/sfzinstruments/Discord-SFZ-GM-Bank/blob/7a9c478fe331f94f246d33332f0adedb25bbbe27/Discord%20GM/Melodic/105-Sitar/Sitar.sfz) supplies the Indian lead notes.
-- [FreePats Spanish classical guitar](https://freepats.zenvoid.org/Guitar/acoustic-guitar.html), [FSBS Clean Electric Guitar](https://freepats.zenvoid.org/ElectricGuitar/clean-electric-guitar.html) and [Andrea Biasior’s YR Finger Bass](https://freepats.zenvoid.org/ElectricGuitar/clean-electric-bass.html) provide the guitar and electric bass notes.
+- [FreePats Spanish classical guitar](https://freepats.zenvoid.org/Guitar/acoustic-guitar.html), [FSBS Clean Electric Guitar](https://freepats.zenvoid.org/ElectricGuitar/clean-electric-guitar.html) and [Andrea Biasior’s YR bass](https://freepats.zenvoid.org/ElectricGuitar/clean-electric-bass.html) provide the guitar notes and fingered and picked electric bass.
 
 ## Verification
 

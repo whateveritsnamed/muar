@@ -971,6 +971,44 @@ function checkAccompaniment(){
   assert.ok(muted&&ringing&&slurs&&sustained)
   console.log('Piano responses, repeated keys and guitar strokes verified.')
 }
+function checkPlucks(){
+  const layers=['uprightFirm','electricFinger','electricPick','electricPickAlt']
+  const heard=new Set()
+  for(const g of [4,5,7]){
+    const p=new Muar(44100,bank,config(2,g,0,0))
+    const previous=[]
+    let repeats=0,changed=0,muted=0,pick
+    for(let i=0;i<128*12;i++){
+      checkStep(p)
+      const {rhythm}=p.score
+      if(i%128===0)pick=rhythm.pick
+      assert.equal(rhythm.pick,pick)
+      const v=p.voices.find(v=>v.kind===1)
+      if(!v)continue
+      const layer=layers.find(id=>bank[id].includes(v.buf))
+      if(layer){
+        heard.add(layer)
+        assert.ok(v.release+v.tail<(v.buf.L.length-1)/v.ratio)
+        assert.ok(Math.abs(v.note-v.buf.root)<3.8)
+        if(layer.startsWith('electricPick'))assert.ok(g===7&&pick)
+        if(layer==='uprightFirm')assert.ok(p.score.support(i%16)>0)
+      }
+      if(previous[v.note]){
+        repeats++
+        if(previous[v.note]!==v.buf)changed++
+      }
+      previous[v.note]=v.buf
+      if(g===7&&i%4===2&&v.release<1.12*p.score.q*p.fs){
+        assert.ok(p.score.support(i%16)<=0)
+        muted++
+      }
+    }
+    assert.ok(changed>repeats*.5,'Repeated bass pitches relied on the same pluck')
+    if(g===7)assert.ok(muted>0)
+  }
+  assert.deepEqual(heard,new Set(layers))
+  console.log('Double bass accents, pick and finger attacks and damped upbeats verified.')
+}
 function checkBass(){
   const articulations=new Set()
   for(let g=0;g<genres.length;g++){
@@ -1414,6 +1452,7 @@ checkRhythm()
 checkRhythmReturns()
 checkEnsemble()
 checkAccompaniment()
+checkPlucks()
 checkBass()
 checkEvolution()
 checkUpdates()
