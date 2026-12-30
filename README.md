@@ -41,6 +41,8 @@ Try **Hip-Hop** with **Jazz** and uncheck **Classical**. Add **Italian** and **G
 | Normal | About 5 minutes |
 | Fast | About 2½ minutes |
 
+With **Off**, the written notes and rhythm repeat. The soloist can still move the emphasis, lean into a note or ease back on the next answer. These small differences in performance also apply to returning motifs when evolution is on.
+
 With evolution on, the theme develops in eight-bar phrases. The player remembers the opening intervals and adapts them to the chords that follow. In later phrases, a chord in the middle can give way to a different chord that shares two of its notes. The third phrase shifts the harmony and turns the melody in the opposite direction. The fourth brings the theme and its original chords back. In a mix of genres, the bass player can change every two phrases and the drum kit every four. With **Normal**, the lead and backing instruments within a genre change every 10 to 15 minutes.
 
 Between changes of theme, soloists pick up short fragments from the previous bar. A player can answer with the same spacing, turn the intervals upside down or start a beat later. A shared chord tone can ring across the bar line, delaying the next entrance. When the soloist leaves an opening, a guest, the returning lead or the accompanist can answer with one or two notes from the chord. In the contrasting phrase the lead steps back for a bar to bring out a guest or the accompaniment. The returning melody keeps its opening shape while the rest of the phrase develops.
@@ -78,6 +80,8 @@ Saxophone and flute favor a straight tone in the middle of a run and recorded vi
 `Arrangement` writes eight-bar phrases and keeps a short history of motifs and chord progressions. It chooses chords that fit the scale and moves individual notes as little as possible between chords. When the bass changes instruments, the incoming player can start on an inversion near the last note and move back into its usual register. Classical and Cinematic switch between bowed and plucked bass phrases. Jazz alternates two takes of a plucked double bass and walks into the next chord by step.
 
 The acoustic kit cycles through separate recordings of the same strokes. The players push and relax the beat together inside each bar, returning to the selected tempo on the next downbeat. As a solo develops, the bass and kick can pick out a syncopated note together. They ease off when another instrument answers. Electronic, House and Techno keep a straight clock when they lead the rhythm section.
+
+Each soloist remembers recent rhythms, including phrases that return on another beat. Longer notes, accents from the selected influence and cues from the rhythm section help shape the next emphasis. Timing and intensity move together across the line. A separate seeded sequence keeps these performance choices independent of the composition.
 
 Adding a genre keeps the current drummer and bassist when their roles are still available. With evolution on, each selected influence takes a two-bar solo before the rotation repeats. Adding an influence during a solo lets the current guest finish if still selected, then gives the newcomer the next solo.
 

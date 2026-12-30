@@ -84,6 +84,40 @@ function checkPhrasing(){
   }
   console.log('Melodic intervals, sustained notes and repeated phrases verified across 1,500 arrangements.')
 }
+function checkInterpretation(){
+  for(const [m,g,f] of [[0,6,0],[2,5,0],[0,3,0],[1,8,0],[2,7,0],[0,9,0],[1,[5,6,9],[4,9]]]){
+    const state={...config(m,g,f,0),seed:2026}
+    const p=new Muar(48000,bank,state),copy=new Muar(48000,bank,state)
+    let changes=0,returns=0
+    const bars=[]
+    for(let i=0;i<128*6;i++){
+      checkStep(p)
+      checkStep(copy)
+      if(i%16===0)bars.push([])
+      const solo=q=>q.voices.filter(v=>v.kind===3&&v.id===q.score.soloist).at(-1)
+      const v=solo(p)
+      if(!v)continue
+      const other=solo(copy)
+      assert.equal(v.age,other.age)
+      assert.equal(v.l,other.l)
+      assert.ok(v.age<=0)
+      bars.at(-1).push({note:v.note,time:v.age/p.fs,gain:v.l})
+    }
+    for(let bar=8;bar<bars.length;bar++){
+      const now=bars[bar],last=bars[bar-8]
+      assert.deepEqual(now.map(v=>v.note),last.map(v=>v.note))
+      if(now.length<2)continue
+      const strongest=line=>line.reduce((k,v,j)=>v.gain>line[k].gain?j:k,0)
+      returns++
+      if(strongest(now)!==strongest(last))changes++
+      assert.ok(now.every((v,j)=>Math.abs(v.time-last[j].time)<.05))
+      assert.ok(now.some((v,j)=>Math.abs(v.gain-last[j].gain)>.001))
+    }
+    assert.ok(returns&&changes,'The solo never moved its accent')
+    assert.ok(Object.values(p.score.readings).every(memory=>memory.length<=12))
+  }
+  console.log('Returning soloists vary their emphasis and placement while keeping the written line.')
+}
 function checkDevelopment(){
   const all=genres.map((_,i)=>i)
   for(const [m,g,c] of [[0,6,0],[2,5,0],[1,[5,6,9],[1,2]],[2,[4,5,6,7],[3,4,7,9]],[4,all,all.map(i=>i+1)]]){
@@ -1187,6 +1221,7 @@ function checkWorklet(){
 }
 checkCombinations()
 checkPhrasing()
+checkInterpretation()
 checkDevelopment()
 checkReharmonization()
 checkMixedLoops()
