@@ -371,8 +371,8 @@ function checkRhythm(){
 }
 function checkAccompaniment(){
   const piano=new Muar(48000,bank,config(0,6))
-  const phrases=Array.from({length:8},()=>[])
-  for(let i=0;i<128;i++){
+  const phrases=Array.from({length:16},()=>[])
+  for(let i=0;i<256;i++){
     checkStep(piano)
     for(const v of piano.voices){
       if(v.kind!==2||v.id!=='grand')continue
@@ -381,7 +381,7 @@ function checkAccompaniment(){
     }
   }
   assert.ok(phrases[5].length>phrases[7].length)
-  assert.equal(phrases[5][3][1]-phrases[5][0][1],12,'Piano failed to fill the rest')
+  assert.notDeepEqual(phrases[5],phrases[13],'Pianist repeated the same answer')
   piano.voices.length=0
   piano.hit('grand',2,56,.3,2,.21)
   piano.hit('grand',2,60,.3,2,.21)
@@ -392,9 +392,18 @@ function checkAccompaniment(){
   assert.equal(repeated.release,repeated.age+480)
   assert.ok(repeated.tail<piano.fs*.1)
   const rock=new Muar(44100,bank,config(2,7))
-  let muted=0,ringing=0
+  let muted=0,ringing=0,slurs=0,sustained=0
   for(let i=0;i<128;i++){
     checkStep(rock)
+    const lead=rock.voices.find(v=>v.kind===3&&v.id==='electric')
+    if(lead?.pos){
+      assert.ok(i%4&&lead.pos<lead.buf.L.length)
+      slurs++
+    }
+    if(lead?.vibrato){
+      assert.ok(lead.release>rock.fs*.4)
+      sustained++
+    }
     const chord=rock.voices.filter(v=>v.kind===2&&v.id==='drive')
     if(!chord.length)continue
     const up=i%4!==0
@@ -403,7 +412,7 @@ function checkAccompaniment(){
     if(chord[0].release<rock.fs*rock.score.q)muted++
     if(chord[0].release>rock.fs*rock.score.q*6)ringing++
   }
-  assert.ok(muted&&ringing)
+  assert.ok(muted&&ringing&&slurs&&sustained)
   console.log('Piano responses, repeated keys and guitar strokes verified.')
 }
 function checkBass(){

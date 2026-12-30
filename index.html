@@ -755,8 +755,9 @@ class Arrangement {
     const gain=touch*level*strength*expression*pressure*(.92+.14*this.random())
     lag+=kind===1?this.random()*.004:kind===2?this.random()*.01:.005+this.random()*.012
     // Inside a bow or a breath, crossfade into the sustained part of the next recording.
-    const offset=slur?(id==='cello'? .38:.157)+this.random()*.092:take==='violinSoft'&&length<.5? .09:0
-    const attack=offset?id==='cello'? .097:.038:.004
+    const finger=slur&&(id==='electric'||id==='nylon')
+    const offset=finger? .071:slur?(id==='cello'? .38:.157)+this.random()*.092:take==='violinSoft'&&length<.5? .09:0
+    const attack=finger? .017:offset?id==='cello'? .097:.038:.004
     // Let the recorded player carry the attack. The quieter resonances follow a few ms later.
     if(body)p.hit(body,kind,midi+detune,gain*.91,length,tail,attack,pan,cutoff,send,echo,lag,slide,offset,take)
     p.hit(id,kind,midi+detune,body?gain*.26:gain,length,tail,body? .014:attack,pan,cutoff,send,echo,body?lag+.006:lag,slide,offset,body?id:take)
@@ -914,17 +915,20 @@ class Arrangement {
         [0,null,2,1,0,null,null,null],
         [0,null,1,null,null,2,1,null],
         [0,null,null,null,null,1,null,null],
-        [0,1,2,3,null,2,1,null]
+        [0,1,2,3,null,2,1,null],
+        [0,null,1,2,null,3,2,null],
+        [2,1,null,0,1,null,2,null]
       ]
       const cadence=bar===3||bar===7
       const turn=(this.figure+this.part+bar%2+Math.floor(bar/4))%3
-      this.pattern=figures[!this.steps.length?4:cadence?3:turn]
+      const response=4+(this.figure+this.phrase)%3
+      this.pattern=figures[!this.steps.length?response:cadence?3:turn]
     }
     const note=this.pattern[i/2]
     if(note==null||bar===7&&i>8)return
     const midi=note===3?this.voicing[0]+12:this.voicing[note]
     const together=this.steps.includes(i)
-    const touch=note===3? .274:!i? .244:!this.steps.length? .226:note===2? .204:.173
+    const touch=note===3? .261:!i? .244:!this.steps.length? .226:note===2? .204:.173
     const velocity=touch*(together? .81:1)*(bar%2? .93:1)
     const hold=this.q*Math.min(15.7-i,!i?10.3:note===2?6.6:5.2)
     const lean=note===2? .019:note===1? .006:0
@@ -1131,10 +1135,12 @@ class Arrangement {
     const voice=useColor?f.voice:this.voice
     const connected=['violin','horn','reed','sax','flute','bamboo','accordion','haze'].includes(voice)
     const interval=index?midi-previous.midi:0
-    const slur=connected&&interval!==0&&Math.abs(interval)<=4&&i!==8
+    const guitar=voice==='electric'||voice==='nylon'
+    const finger=guitar&&index%2===1&&i%4!==0&&Math.abs(interval)<=3&&interval!==0
+    const slur=finger||connected&&interval!==0&&Math.abs(interval)<=4&&i!==8
     const beats=Math.min(gap+this.swing(i+gap)-this.swing(i),g.quiet?12:8)
     const span=this.q*beats
-    const length=span*(connected?(ending? .87:.99):ending? .79:.88)
+    const length=span*(connected?(ending? .87:.99):ending? .79:guitar? .96:.88)
     const strength=!index? .45:accent? .425:ending? .36:.38
     const lift=1+.13*Math.sin(Math.PI*i/16)
     const gain=strength*lift*(answer? .9:1)*(bar===4?1.09:bar===7? .94:1)
@@ -1150,8 +1156,8 @@ class Arrangement {
       this.tone(voice,3,this.pitch(n+step,0),gain*.47,.075,pan,lag+.097,.041)
       start=.182
     }
-    const slide=slur?Math.sign(interval)*.006:ornament==='bend'? .012:0
-    const tail=connected?ending? .21:.076:g.quiet? .46:ending? .31:.19
+    const slide=slur?Math.sign(interval)*(finger? .013:.006):ornament==='bend'? .012:0
+    const tail=connected?ending? .21:.076:g.quiet? .46:ending? .31:guitar? .074:.19
     this.tone(voice,3,midi,gain,length-start,pan,lag+start,tail,slide,slur)
     if(ornament==='answer')this.tone(f.color,3,midi-12,gain*.52,.16,-.21,lag+this.q,.1)
     if(i===this.replyAt)this.reply(midi,gap,lag)
@@ -1182,7 +1188,7 @@ class Arrangement {
     if(!thin)this.bass(i,bar,degree,next,lag)
     this.harmony(i,bar,degree,lag,thin)
     this.melody(i,bar,degree,lag,thin)
-    if(!seq&&!p.voices.some(v=>v.kind===5))p.hit('sea',5,0,.24,1e9,.28,0,0,9300)
+    if(!seq&&!p.voices.some(v=>v.kind===5))p.hit('sea',5,0,.12,1e9,.28,0,0,9300)
     if(duration)this.progress+=elapsed/duration
     return elapsed
   }
@@ -1322,6 +1328,7 @@ class Muar {
       fading:0,fadeRate:0,id,buf:b,kind,note,pos:offset*b.rate,age:-delay,ratio,
       l:level*Math.sqrt(1-pan),r:level*Math.sqrt(1+pan),
       attack:Math.max(1,attack*f),release:hold*f,tail:release*f,slide,
+      vibrato:kind===3&&hold>.4&&id==='electric'?(4.65+.08*(note%6))*this.P:0,
       swell:hold>.34&&['violin','sax','reed','flute','cello','strings','horn','accordion'].includes(id),
       k:1-Math.exp(-this.P*freq),lowL:0,lowR:0,outL:0,outR:0,send,echo
     })
@@ -1388,6 +1395,10 @@ class Muar {
         }else if(p.kind>0&&p.kind<5)env*=.58+.42*this.blend
         const ii=p.pos|0, frac=p.pos-ii, power=env*levels[p.kind]*(1-this.duck*p.duck)
         p.pos+=p.ratio*(1-p.slide)
+        if(p.vibrato&&a>rate*.21){
+          const held=a-rate*.21
+          p.pos+=p.ratio*.0048*Math.min(1,held/(rate*.3))*Math.sin(held*p.vibrato)
+        }
         if(p.slide)p.slide=Math.abs(p.slide)>.00001?p.slide*bend:0
         const source=this.interpolate(b.L,ii,frac)
         p.lowL+=p.k*(source-p.lowL)

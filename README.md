@@ -75,7 +75,7 @@ The acoustic kit cycles through separate recordings of the same strokes. The pla
 
 When you select influences, a second instrument can answer the lead on held notes, take a two-bar solo and hand the theme back. Strings and winds can join nearby notes in a single bow or breath by crossfading into the sustained part of the next recording.
 
-The accompaniment follows the soloist's phrasing. Classical piano can fill a rest with a rising and falling arpeggio. Jazz piano leaves more space in its voicings when the lead comes in. Rock guitar alternates full downstrokes with lighter upstrokes and lets a chord ring at the end of a phrase.
+The accompaniment follows the soloist's phrasing. Classical piano can fill a rest with a different arpeggio on each return. Jazz piano leaves more space in its voicings when the lead comes in. Rock guitar alternates full downstrokes with lighter upstrokes and lets a chord ring at the end of a phrase. Electric guitar solos connect nearby notes with hammer-ons or pull-offs and introduce vibrato partway into a held note.
 
 `Muar` sequences the notes on the audio clock and mixes six parts in stereo. Cubic interpolation resamples each recording. Short reflections arrive from both sides of the room before the longer reverberation builds up. Low frequencies stay near the center. A linked compressor and peak limiter apply the same gain to both channels to preserve the stereo image. When a scale changes, notes shared by both scales can keep ringing. Starting a new piece fades the previous notes and echoes while the room sound decays naturally.
 
