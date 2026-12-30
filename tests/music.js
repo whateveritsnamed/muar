@@ -8,11 +8,28 @@ const script=page.match(/<script>([\s\S]*?)<\/script>/)[1]
 new vm.Script(script)
 const core=script.slice(0,script.indexOf('const $=id=>'))
 const presets=script.slice(script.indexOf('const layers='),script.indexOf('const presets='))
-const api='Muar,BANK,unpack,buildInstruments,genres,moods,influences,evolution,newPreset,toggleSelection,createMesh,createMotion'
-const {Muar,BANK,unpack,buildInstruments,genres,moods,influences,evolution,newPreset,toggleSelection,createMesh,createMotion}=vm.runInThisContext(
+const api='Muar,requiredPacks,decodePack,unpack,genres,moods,influences,evolution,newPreset,toggleSelection,createMesh,createMotion'
+const {Muar,requiredPacks,decodePack,unpack,genres,moods,influences,evolution,newPreset,toggleSelection,createMesh,createMotion}=vm.runInThisContext(
   '(function(){'+core+presets+';return {'+api+'}})()'
 )
-const bank=buildInstruments(unpack(BANK))
+const packs={synth:decodePack(null)},recordings={}
+const folder=path.join(__dirname,'..','samples')
+for(const file of fs.readdirSync(folder).filter(name=>name.endsWith('.js'))){
+  const name=path.basename(file,'.js'),data={}
+  vm.compileFunction(fs.readFileSync(path.join(folder,file),'utf8'),['sampleData'])(data)
+  assert.deepEqual(Object.keys(data),[name])
+  recordings[name]=data[name]
+  packs[name]=decodePack(data[name])
+}
+const bank=Object.assign({},...Object.values(packs))
+function selectedBank(s){
+  const selected={}
+  for(const name of requiredPacks(s)){
+    assert.ok(packs[name],'Missing sample pack '+name)
+    Object.assign(selected,packs[name])
+  }
+  return selected
+}
 function config(mood,genre,influence=0,speed=2){
   return {...newPreset(mood,[].concat(genre)),influence:[].concat(influence),evolution:speed,seed:42}
 }
@@ -38,7 +55,7 @@ function* performedSteps(p,count){
 function checkCombinations(){
   const grooves=new Set()
   for(let m=0;m<moods.length;m++)for(let g=0;g<genres.length;g++)for(let f=0;f<influences.length;f++){
-    const s=config(m,g,f),p=new Muar(48000,bank,s)
+    const s=config(m,g,f),p=new Muar(48000,selectedBank(s),s)
     assert.ok(s.bpm>=60&&s.bpm<=180)
     assert.equal(s.levels[0]===0,!!genres[g].quiet)
     const parts=new Set(),bassSteps=[]
@@ -192,6 +209,7 @@ function checkHarmony(full){
       const influence=colors[i],selections=full?mixes:[mixes[i%mixes.length]]
       for(const mix of selections){
         p.voices.length=0
+        p.bank=selectedBank({...mix,influence})
         p.update({...mix,influence,seed:++count*7919,paused:true})
         const {scale,progressions,kit,low}=p.score
         assert.ok(influence[0]?influence.some(id=>influences[id].scale===scale):influences[0].modes.includes(scale))
@@ -1146,18 +1164,111 @@ function checkMeshIntro(){
   }
   console.log('White start, moving highlights, color depth and final gradient verified in all moods.')
 }
+async function checkLoading(){
+  const requests=new Map(),errors=[]
+  const document={
+    createElement:()=>({remove(){}}),
+    head:{append(script){
+      assert.match(script.src,/^samples\/[a-zA-Z]+\.js$/)
+      const name=path.basename(script.src,'.js')
+      assert.ok(!requests.has(name),'Duplicate request for '+name)
+      requests.set(name,script)
+    }}
+  }
+  const button={dataset:{},setAttribute(){},classList:{toggle(){}}}
+  class AudioContext{
+    sampleRate=44100
+    async resume(){this.state='running'}
+    async suspend(){this.state='suspended'}
+    createScriptProcessor(){return {connect(){}}}
+    createGain(){return {connect(){},gain:{cancelScheduledValues(){},setTargetAtTime(){}}}}
+  }
+  const controls=script.slice(script.indexOf('let playing='),script.indexOf('const toggleMusic='))
+  const create=vm.compileFunction(core+controls+`
+    return {sampleData,startMusic,pauseMusic,preload:()=>loadSamples(state),get player(){return legacy},
+      select:config=>{state=config;return syncAudio()}}`,
+    ['document','window','$','notify','state','Worker'])
+  const app=create(document,{AudioContext},()=>button,error=>errors.push(error),config(0,6))
+  function deliver(name,failed=false){
+    const request=requests.get(name)
+    assert.ok(request,name)
+    requests.delete(name)
+    if(failed)return request.onerror()
+    app.sampleData[name]=recordings[name]
+    request.onload()
+  }
+  const preload=app.preload(),play=app.startMusic()
+  assert.deepEqual([...requests.keys()].sort(),['cello','felt','grand','piano','rhythm','sea','strings','violin'])
+  for(const name of requests.keys())if(name!=='violin')deliver(name)
+  assert.ok(!app.player)
+  const rock=app.select(config(0,7))
+  assert.deepEqual([...requests.keys()].sort(),['electric','electricBass','violin'])
+  deliver('electric')
+  deliver('electricBass')
+  await rock
+  assert.equal(button.dataset.playing,'true')
+  assert.deepEqual(app.player.s.genre,[7])
+  deliver('violin')
+  await Promise.all([play,preload])
+  assert.deepEqual(app.player.s.genre,[7])
+  assert.deepEqual(app.player.bank.drive,bank.drive)
+  const french=config(0,7,4),failed=app.select(french)
+  deliver('nylon')
+  deliver('accordion',true)
+  await failed
+  assert.deepEqual(app.player.s.influence,[0])
+  assert.equal(errors.length,1)
+  const retry=app.select(french)
+  assert.deepEqual([...requests.keys()],['accordion'])
+  deliver('accordion')
+  await retry
+  assert.deepEqual(app.player.s.influence,[4])
+  app.pauseMusic()
+  const changing=app.select(config(0,7,10)),starting=app.startMusic()
+  app.pauseMusic()
+  deliver('folk')
+  await Promise.all([changing,starting])
+  assert.equal(button.dataset.playing,'false')
+  const missing=app.select(config(0,7,8)),waiting=app.startMusic()
+  deliver('sitar',true)
+  deliver('flute')
+  await Promise.all([missing,waiting])
+  assert.equal(button.dataset.playing,'false')
+  assert.equal(errors.length,2)
+  const recovered=app.startMusic()
+  assert.deepEqual([...requests.keys()],['sitar'])
+  deliver('sitar')
+  await recovered
+  assert.equal(button.dataset.playing,'true')
+  assert.deepEqual(app.player.s.influence,[8])
+  app.pauseMusic()
+  await app.select(config(0,7,10))
+  await app.startMusic()
+  assert.deepEqual(app.player.s.influence,[10])
+  assert.equal(requests.size,0)
+  assert.equal(errors.length,2)
+  app.pauseMusic()
+  console.log('Background loading, shared requests, late arrivals, cancellation and retry verified.')
+}
 function checkWorklet(){
   const source=script.slice(script.indexOf('const definitions='),script.indexOf('const path=URL.createObjectURL'))
   const code=vm.runInThisContext('(function(){'+core+source+';return src})()')
   let Source
   class Processor{constructor(){this.port={postMessage:()=>{}}}}
   vm.runInNewContext(code,{AudioWorkletProcessor:Processor,sampleRate:48000,currentTime:0,registerProcessor:(name,C)=>{Source=C}})
-  const worklet=new Source({processorOptions:{bank,state:config(1,5,4)}})
+  const state=config(1,5,4)
+  const worklet=new Source({processorOptions:{bank:selectedBank(state),state}})
+  function change(target){
+    const samples=selectedBank(target)
+    for(const key of Object.keys(worklet.player.bank))delete samples[key]
+    worklet.port.onmessage({data:{samples}})
+    worklet.port.onmessage({data:target})
+  }
   const left=new Float32Array(128),right=new Float32Array(128)
   const meter=createMotion()
   worklet.port.postMessage=data=>meter.push(data)
   for(let i=0;i<800;i++){
-    if(i===200)worklet.port.onmessage({data:config(3,7,5)})
+    if(i===200)change(config(3,7,5))
     assert.equal(worklet.process([],[[left,right]]),true)
     assert.ok(left.every(Number.isFinite)&&right.every(Number.isFinite))
   }
@@ -1165,7 +1276,7 @@ function checkWorklet(){
   const player=worklet.player,score=player.score
   for(const [styles,colors] of [[[5,7],[5,9]],[[5,6,7],[4,5,9]],[[6,8],[4,9]],[[6],[0]]]){
     const target=config(3,styles,colors)
-    worklet.port.onmessage({data:target})
+    change(target)
     let energy=0
     const end=player.tick+24
     for(let block=0;block<2400&&player.tick<end;block++){
@@ -1217,3 +1328,5 @@ checkTails()
 checkSettings()
 checkMeshIntro()
 checkWorklet()
+const loadingTimeout=setTimeout(()=>assert.fail('Sample loader did not finish'),10000)
+checkLoading().catch(error=>{console.error(error);process.exitCode=1}).finally(()=>clearTimeout(loadingTimeout))

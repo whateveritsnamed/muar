@@ -2,9 +2,11 @@
 
 muar generates instrumental music in your browser. Choose a [mood](#moods), combine genres and influences, then press **Play**. The beat and melody gradually change as you listen. Choose **New track** in the mixer to hear another piece with the same settings.
 
-Open a local copy of [index.html](index.html) in a browser. The file includes the HTML, CSS, JavaScript, audio samples and fonts. Playback works offline without a build step or a local server. The interface uses English and a dark theme on every device.
+Keep [index.html](index.html) and the [samples](samples/) folder together, both locally and when publishing the site. Open `index.html` in a browser to play offline without a build step or a local server. The interface uses English and a dark theme on every device.
 
-The mesh starts moving on a white background. A soft wave of color deepens into the palette of your chosen mood. As it settles, the logo and menu fade in and the mood, genre and Play button rise gently into place. With reduced motion enabled, the page shows the controls and a still gradient immediately.
+The controls appear as the gradient deepens into the colors of your chosen mood. With reduced motion enabled, the gradient stays still. The player loads recordings for your selection in the background. If you press **Play** early, the button shows a loading ring until the instruments are ready. Press it again to cancel the start.
+
+When you add a genre or influence, the current music continues while any missing recordings load. The latest selection takes effect on the next beat after the instruments are ready. Returning to an instrument in the same session reuses its decoded audio.
 
 ## Moods
 
@@ -69,7 +71,9 @@ On devices with Media Session support, the previous and next track controls swit
 
 ## Structure
 
-On the first press of **Play**, `unpack` decodes the samples in `BANK` and `buildInstruments` creates the synthesized voices and guitar overdrive. The sampler chooses the articulation from the phrase dynamics and note length, then transposes the nearest recording using its measured tuning.
+`index.html` contains the interface, fonts and audio engine. After the first frame, `requiredPacks` selects the shared rhythm and surf recordings plus the instrument families for the current genres and influences. Each script in `samples/` supplies a group of recordings, including alternate takes and articulations. The loader shares concurrent requests and retries missing files on the next selection or play attempt. On a web server, enable compression and HTTP caching for these scripts.
+
+When available, a Web Worker runs `buildInstruments` once for synthesized voices and `unpack` for each group of recordings. The electric guitar pack also produces the overdriven guitar. The sampler chooses the articulation from the phrase dynamics and note length, then transposes the nearest recording using its measured tuning.
 
 The grand piano has soft, accented and unpedalled recordings. The violin alternates two recordings of short strokes. When it returns to a pitch at a moderate volume, it can change bow pressure for the next slur. A long double bass note can use a take with natural vibrato. Long string chords use sustained recordings that can span two slow bars without looping.
 
@@ -91,7 +95,7 @@ The accompaniment follows the soloist's phrasing. Classical piano can fill a res
 
 `Muar` sequences the notes on the audio clock and mixes six parts in stereo. Cubic interpolation resamples each recording. Short reflections arrive from both sides of the room before the longer reverberation builds up. Low frequencies stay near the center. A linked compressor and peak limiter apply the same gain to both channels to preserve the stereo image. When a scale changes, notes shared by both scales can keep ringing. Starting a new piece fades the previous notes and echoes while the room sound decays naturally.
 
-`initialize` connects the engine to Web Audio through an `AudioWorkletNode`. If the worklet cannot start, it calls `createScriptProcessor` instead.
+`initialize` resumes Web Audio during the play gesture. Once the recordings are ready, `connectPlayer` connects the engine through an `AudioWorkletNode` or falls back to `createScriptProcessor`. New recordings reach the same player before it receives the updated settings.
 
 `createMesh` blends seven moving colors into a single full-screen gradient with Canvas 2D. Each mood has its own palette and motion pattern. During playback, `createMotion` uses the selected genres, tempo and audio levels to adjust the speed and spread of the colors. Kick, bass and percussion add a short pulse. The gradient drifts while paused and stops when the page is hidden or the system requests reduced motion.
 
@@ -109,7 +113,7 @@ The following recordings are dedicated to the public domain under [CC0 1.0](http
 
 ## Verification
 
-Run `node tests/music.js` to check the audio engine, melodic phrasing, stereo width, sample selection and tuning, combinations, transitions, saved settings, evolution timing and mesh response without a browser or external packages.
+Run `node tests/music.js` to check background loading, retries, the audio engine, melodic phrasing, stereo width, sample selection and tuning, combinations, transitions, saved settings, evolution timing and mesh response without a browser or external packages.
 
 Run `node tests/music.js --sweep` for a longer check of all 5,237,760 combinations of mood, genres and influences. It checks the notes and instrument assignments in one eight-bar phrase per selection. The regular run samples 5,120 selections for this check.
 
