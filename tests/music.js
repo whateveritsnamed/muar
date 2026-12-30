@@ -813,7 +813,7 @@ function checkHandoffs(){
 }
 function checkRhythm(){
   const p=new Muar(48000,bank,config(0,7)),second=new Muar(48000,bank,config(0,7))
-  for(const id of ['liveKick','snare','brush','stick','closedHat','looseHat','ride']){
+  for(const id of ['liveKick','snare','brush','stick','closedHat','looseHat','ride','kickLight','snareSoft','snareDry','rackTom','floorTom','hatStick','hatWash','rideTip','rideBell']){
     const {takes}=bank[id]
     assert.ok(takes.length>=2)
     const levels=[]
@@ -844,6 +844,55 @@ function checkRhythm(){
     assert.equal(maxOffset<.01,!!genres[g].dance)
   }
   console.log('Drum takes, shared phrasing and downbeats verified from 60 to 180 BPM.')
+}
+function checkDrumArticulation(){
+  const p=new Muar(48000,bank,config(2,7))
+  const play=frames=>p.render(new Float32Array(frames),new Float32Array(frames))
+  p.phase=p.fs
+  p.hit('closedHat',0,0,.15,.45,.06,.001,0,12000,0,0,0,0,0,'hatWash')
+  const open=p.voices[0]
+  play(3600)
+  p.hit('ride',0,0,.13)
+  assert.equal(open.release,.45*p.fs)
+  p.hit('looseHat',0,-1,.1,.11,.06,.001,0,11000,0,0,.025)
+  assert.equal(open.release,4800)
+  assert.ok(open.tail<=.03*p.fs)
+  play(1201)
+  assert.ok(p.voices.includes(open))
+  play(1500)
+  assert.ok(!p.voices.includes(open))
+  const jazz=new Muar(48000,bank,config(2,5))
+  let delayed=false
+  for(let i=0;i<512;i++){
+    checkStep(jazz)
+    const kick=jazz.voices.find(v=>v.dip&&v.age<-.05*jazz.fs)
+    if(!kick)continue
+    const silence=new Float32Array(-kick.age)
+    jazz.render(silence,silence.slice())
+    assert.equal(jazz.dip,0,'Bass ducked before the swung kick')
+    jazz.render(new Float32Array(1),new Float32Array(1))
+    assert.equal(jazz.dip,kick.dip)
+    delayed=true
+    break
+  }
+  assert.ok(delayed)
+  const layers=['kickLight','snareSoft','snareDry','rackTom','floorTom','hatStick','hatWash','rideTip','rideBell']
+  const heard=new Set()
+  for(const g of [5,7,9]){
+    const player=new Muar(44100,bank,config(2,g,0,3))
+    for(let i=0;i<128*24;i++){
+      checkStep(player)
+      for(const v of player.voices){
+        const layer=layers.find(id=>bank[id].takes.includes(v.buf))
+        if(!layer)continue
+        heard.add(layer)
+        if(layer==='rideBell')assert.equal(player.score.support(i%16),1)
+        if(layer==='kickLight')assert.ok(i%16&&player.score.support(i%16)<=0)
+      }
+    }
+  }
+  assert.deepEqual(heard,new Set(layers))
+  console.log('Acoustic drum dynamics, hi-hat closure and bass ducking at the actual kick onset verified.')
 }
 function checkRhythmReturns(){
   for(const g of [3,4,5,7,[5,7]]){
@@ -1449,6 +1498,7 @@ checkGuestPhrasing()
 checkSoloRotation()
 checkHandoffs()
 checkRhythm()
+checkDrumArticulation()
 checkRhythmReturns()
 checkEnsemble()
 checkAccompaniment()
