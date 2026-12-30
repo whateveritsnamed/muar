@@ -350,9 +350,9 @@ function checkWindTakes(){
   console.log('Wind attacks, slurs and sample coverage verified.')
 }
 function checkSustains(){
-  const players=new Set(['violin','horn','sax','reed','flute','cello','strings'])
+  const players=new Set(['violin','horn','sax','reed','flute','cello','strings','accordion'])
   const heard=new Set()
-  for(const [m,g,f,section] of [[0,6],[1,9],[1,[5,6,9],[1,2,9]],[0,8],[2,3],[2,5],[2,5,0,2],[2,9,0,2]]){
+  for(const [m,g,f,section] of [[0,6],[1,9],[1,[5,6,9],[1,2,9]],[0,8],[2,3],[2,5],[2,5,0,2],[2,9,0,2],[1,6,4]]){
     const p=new Muar(48000,bank,{...config(m,g,f),bpm:60})
     p.score.section=section||0
     for(let i=0;i<24*16;i++){
@@ -366,7 +366,7 @@ function checkSustains(){
     }
   }
   assert.deepEqual(heard,players)
-  console.log('Sustained strings and winds have enough recorded sound at 60 BPM.')
+  console.log('Strings, winds and accordion can sustain their notes at 60 BPM.')
 }
 function checkPressure(){
   const rate=48000

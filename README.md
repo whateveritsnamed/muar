@@ -99,7 +99,8 @@ The following recordings are dedicated to the public domain under [CC0 1.0](http
 
 - [Versilian Studios Chamber Orchestra 2 Community Edition](https://github.com/sgossner/VSCO-2-CE/tree/52ceb8232052f43e60090dbdccc6eff7d0252ac2) provides upright piano, harp, solo violin, violin, viola and cello sections, bowed and plucked double bass, clarinet, flute, horn and percussion.
 - [Versilian Community Sample Library](https://github.com/sgossner/VCSL/tree/7f9e4b50cf48d03092cbcb8091c77bc67cd81409) provides Steinway B grand piano, tenor saxophone, folk harp, strumstick, đàn tranh, balafon, cajón, darbuka, bongo, bass drum, snare, cymbal, hi-hat and shaker recordings.
-- [FreePats Button Accordion HN](https://github.com/freepats/button-accordion-HN/tree/d70d16456fd99305d1c24c612b205ab38846eb0f) provides Jeff Stauffer's Hohner accordion recordings. [Dr. Narayan Bhagawan Raikar's sitar](https://github.com/sfzinstruments/Discord-SFZ-GM-Bank/blob/7a9c478fe331f94f246d33332f0adedb25bbbe27/Discord%20GM/Melodic/105-Sitar/Sitar.sfz) supplies the Indian lead notes.
+- [FreePats Button Accordion HN](https://github.com/freepats/button-accordion-HN/tree/d70d16456fd99305d1c24c612b205ab38846eb0f) provides Jeff Stauffer's Hohner accordion recordings. Matching sections of each note were crossfaded to extend the sustain without repeating the attack.
+- [Dr. Narayan Bhagawan Raikar's sitar](https://github.com/sfzinstruments/Discord-SFZ-GM-Bank/blob/7a9c478fe331f94f246d33332f0adedb25bbbe27/Discord%20GM/Melodic/105-Sitar/Sitar.sfz) supplies the Indian lead notes.
 - [FreePats Spanish classical guitar](https://freepats.zenvoid.org/Guitar/acoustic-guitar.html), [FSBS Clean Electric Guitar](https://freepats.zenvoid.org/ElectricGuitar/clean-electric-guitar.html) and [Andrea Biasior’s YR Finger Bass](https://freepats.zenvoid.org/ElectricGuitar/clean-electric-bass.html) provide the guitar and electric bass notes.
 
 ## Verification
