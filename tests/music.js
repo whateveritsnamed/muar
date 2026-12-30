@@ -121,6 +121,29 @@ function checkDevelopment(){
   }
   console.log('Long solos quote earlier phrases and vary their timing without leaving the shared scale.')
 }
+function checkReharmonization(){
+  for(let f=0;f<influences.length;f++){
+    const p=new Muar(44100,bank,config(f%5,[4,5,6,9],f,1))
+    const song=p.score,variants=new Set()
+    for(let phrase=0;phrase<12;phrase++){
+      checkStep(p)
+      const base=song.bridge?song.contrast:song.theme
+      assert.equal(song.chords[0],base[0])
+      assert.equal(song.chords[7],base[7])
+      if(phrase%4===3)assert.deepEqual(song.chords,song.theme)
+      variants.add(song.chords.join())
+      for(const [i,n] of song.chords.entries()){
+        if(n===base[i])continue
+        const shared=[0,2,4].filter(d=>[0,2,4].includes((n+d-base[i]+7)%7))
+        assert.equal(shared.length,2)
+        assert.equal(song.pitch(n+4,0)-song.pitch(n,0),7)
+      }
+      for(let i=1;i<128;i++)checkStep(p)
+    }
+    assert.ok(variants.size>2)
+  }
+  console.log('Chord variations share two tones and return to the original progression.')
+}
 function checkMixedLoops(){
   const all=genres.map((_,i)=>i),colors=all.map(i=>i+1)
   for(const style of [[0,3,4,5,6,7,9],[0,2,4,5,7,8,9],[6,8],all]){
@@ -357,13 +380,17 @@ function checkDuets(){
 }
 function checkTrading(){
   const players=new Set()
-  let pairs=0,returns=0,pivots=0,common=0
+  let pairs=0,returns=0,pivots=0,common=0,breaks=0
   for(const [styles,colors] of [[5,0],[[5,6,9],[1,2]],[[4,5,6,7],[3,4,7,9]]]){
-    const p=new Muar(44100,bank,config(2,styles,colors,1))
-    for(let i=0;i<16*128;i++){
+    const p=new Muar(44100,bank,{...config(2,styles,colors,3),bpm:60})
+    for(let i=0;i<64*128;i++){
       const last=p.score.lastNote
       checkStep(p)
       const {response,steps,voicing,guest,partner,partnerKind,soloist,voice,lastNote}=p.score
+      if(p.score.earlyBreak){
+        assert.equal(response,null)
+        breaks++
+      }
       if(!response)continue
       const {at,first,next,second}=response
       const step=i%16
@@ -380,7 +407,7 @@ function checkTrading(){
     }
   }
   assert.deepEqual(players,new Set([2,3]))
-  assert.ok(pairs>0&&returns>0)
+  assert.ok(pairs>0&&returns>0&&breaks>0)
   const p=new Muar(48000,bank,config(1,[5,6,9],1))
   const colors=[[1,6],[3,7],[2,5],[4,9],[5,8,10]]
   for(let bar=0;bar<80;bar++){
@@ -973,6 +1000,7 @@ function checkWorklet(){
 checkCombinations()
 checkPhrasing()
 checkDevelopment()
+checkReharmonization()
 checkMixedLoops()
 checkHarmony(process.argv.includes('--sweep'))
 checkInstruments()
