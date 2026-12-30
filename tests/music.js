@@ -321,6 +321,12 @@ function checkBowStrokes(){
   assert.equal(bow(.54,.28,true),'violinSoft')
   assert.equal(bow(.54,.64),'violin')
   assert.equal(bow(.25,.39,true),'violin')
+  const moderate=p.s.density<.75? .44:.38
+  const firstBow=bow(moderate,.7),returnBow=bow(moderate,.7)
+  assert.notEqual(firstBow,returnBow)
+  assert.equal(bow(moderate,.35,true),returnBow)
+  assert.equal(bow(.24,.7),'violinSoft')
+  assert.equal(bow(.24,.7),'violinSoft')
   const first=bow(.42,.17),second=bow(.42,.17)
   assert.notEqual(first,second)
   assert.equal(bow(.42,.17),first)
@@ -351,6 +357,12 @@ function checkWindTakes(){
   }
   assert.equal(select('flute',62,.28),'flutePlain')
   assert.equal(select('flute',62,.81),'flute')
+  for(const id of ['sax','flute']){
+    const carried=p.score.articulation(id,3,65,.4,.64,true,true)
+    const ending=p.score.articulation(id,3,65,.4,.64,true,false)
+    assert.equal(carried,id==='sax'?'sax':'flutePlain')
+    assert.equal(ending,id==='sax'?'saxVibrato':'flute')
+  }
   assert.equal(select('horn',60,.18),'hornShort')
   assert.equal(select('horn',67,.18),'horn')
   for(let midi=53;midi<=76;midi++){

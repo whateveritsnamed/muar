@@ -557,6 +557,7 @@ class Arrangement {
     this.part=0
     this.strokes=Object.create(null)
     this.bow=[]
+    this.bowStarts=[]
     this.recent=[]
     this.changes=[]
     this.beat=0
@@ -777,8 +778,12 @@ class Arrangement {
         return this.shortTake(id,midi)
       }
       if(slur&&this.bow[kind])return this.bow[kind]
-      const soft=touch<.365||this.player.s.density<.75&&touch<.482
+      // On a return to the same pitch, favor the other bow when either dynamic fits.
+      const last=this.bowStarts[midi]
+      const threshold=this.player.s.density<.75? .482:.365
+      const soft=touch<threshold+(last==='violinSoft'?-.058:last==='violin'? .046:0)
       this.bow[kind]=soft?'violinSoft':'violin'
+      this.bowStarts[midi]=this.bow[kind]
       return this.bow[kind]
     }
     if(id==='cello'&&length>.91&&length<2.6&&(this.phrase+Math.floor((this.player.tick-1)/16)+this.figure)%3===1)return 'celloVib'
@@ -786,8 +791,8 @@ class Arrangement {
       if(id==='sax'||id==='reed'||id==='flute'&&midi>=66)return this.shortTake(id,midi)
       if(id==='horn'&&(midi<=62||midi>=72))return 'hornShort'
     }
-    if(id==='sax'&&length>.62)return 'saxVibrato'
-    if(id==='flute'&&length<.54&&touch<.46)return 'flutePlain'
+    if(id==='sax'&&length>(carry&&slur? .8:.56))return 'saxVibrato'
+    if(id==='flute'&&length<(carry? .71:.46)&&touch<.46)return 'flutePlain'
     return id
   }
   tone(id,kind,midi,level,length,pan,lag,tail=.12,slide=0,{slur=false,carry=false}={}){
