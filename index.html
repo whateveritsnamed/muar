@@ -829,7 +829,7 @@ class Arrangement {
     history[key]=alt
     return alt
   }
-  tone(id,kind,midi,level,length,pan,lag,tail=.12,slide=0,{slur=false,carry=false}={}){
+  tone(id,kind,midi,level,length,pan,lag,tail=.12,slide=0,{slur=false,carry=false,renew=false,motion=0}={}){
     const p=this.player
     const name=(kind===1?this.low:kind===2?this.backing:this.lead).name
     const filter=id==='bass2'?265:id==='bass0'?490:id==='pulse'?2700:name==='Lo-Fi'?2600:name==='Ambient'?3400:id==='electric'||id==='violin'?4900:8400
@@ -843,8 +843,9 @@ class Arrangement {
     const entry=kind===1?this.newBass:kind===2&&this.newKeys
     const strength=entry? .73+.27*((p.tick-1)%16)/15:1
     const expression=kind===1? .5+.5*this.expression:this.expression
-    const stroke=this.articulation(body||id,kind,midi,level*expression,length,slur,carry)
-    const take=kind===3?this.returningTake(stroke,midi+detune,level*expression,length,tail,slur):stroke
+    const join=slur&&!renew
+    const stroke=this.articulation(body||id,kind,midi,level*expression,length,join,carry)
+    const take=kind===3?this.returningTake(stroke,midi+detune,level*expression,length,tail,join):stroke
     const pressure=take==='violinSoft'?1.2:take==='violin'? .88:1
     const balance=kind===3?Arrangement.soloLevels[id]||1:1
     const gain=touch*level*strength*expression*pressure*balance*(.92+.14*this.random())
@@ -853,11 +854,14 @@ class Arrangement {
     // Inside a bow or a breath, crossfade into the sustained part of the next recording.
     const finger=slur&&(id==='electric'||id==='nylon')
     const bodyStart=take==='violinSoft'? .415:id==='cello'? .46:.173
-    const offset=finger? .071:slur?bodyStart+this.random()*.263:0
-    const attack=finger? .017:slur?id==='cello'? .089:id==='violin'? .054:.037:.004
+    // Keep the composition's random sequence intact when the performer divides a slur.
+    const position=finger? .071:slur?bodyStart+this.random()*.263:0
+    const offset=join?position:0
+    const blend=finger? .017:id==='cello'? .089:id==='violin'? .054:.037
+    const attack=join?blend*(1-.22*motion):.004
     // Let the recorded player carry the attack. The quieter resonances follow a few ms later.
-    if(body)p.hit(body,kind,midi+detune,gain*.91,length,tail,attack,pan,cutoff,send,echo,lag,slide,offset,take,{slur,carry})
-    p.hit(id,kind,midi+detune,body?gain*.26:gain,length,tail,body? .014:attack,pan,cutoff,send,echo,body?lag+.006:lag,slide,offset,body?id:take,{slur:slur&&!finger,carry})
+    if(body)p.hit(body,kind,midi+detune,gain*.91,length,tail,attack,pan,cutoff,send,echo,lag,slide,offset,take,{slur:join,carry,motion})
+    p.hit(id,kind,midi+detune,body?gain*.26:gain,length,tail,body? .014:attack,pan,cutoff,send,echo,body?lag+.006:lag,slide,offset,body?id:take,{slur:join&&!finger,carry,motion})
   }
   planGroove(bar){
     const pattern=this.low.low
@@ -1364,9 +1368,24 @@ class Arrangement {
     const lean=call?-.55*call.lean+.32:this.variation()*1.34-.55
     const depth=(.22+this.variation()*.14)*pace
     const level=call?1-.6*(call.level-1):.93+.14*this.variation()
-    this.phrasing={pattern,bar,peak,lean,depth,level,pace}
+    const motion=this.variation()*2-1
+    const renew=this.newAttack(peak,reprise||previous)
+    this.phrasing={pattern,bar,peak,lean,depth,level,pace,motion,renew}
     memory.unshift(this.phrasing)
     if(memory.length>12)memory.pop()
+  }
+  newAttack(peak,last){
+    if(!last||this.steps.length<2||this.variation()>(last.renew<0? .85:.49))return -1
+    // Leave rapid runs connected. Prefer a new bow or tongue near this reading's accent.
+    let best=-1,cost=Infinity
+    const steps=this.steps
+    for(let j=1;j<steps.length;j++){
+      const gap=steps[j]-steps[j-1]+this.swing(steps[j])-this.swing(steps[j-1])
+      if(gap*this.q<.17)continue
+      const distance=Math.abs(j-peak)+(j===last.renew?1.5:0)
+      if(distance<cost){best=j;cost=distance}
+    }
+    return best
   }
   phraseBreak(voice,index,slur,span){
     const next=this.steps[index+1]
@@ -1422,7 +1441,7 @@ class Arrangement {
         length=this.q*(gap+reach-.4-this.swing(i))
       }
     }
-    const {peak,depth,lean,level,pace}=this.phrasing
+    const {peak,depth,lean,level,pace,motion,renew}=this.phrasing
     const strength=!index? .433:i===this.cue? .441:accent? .425:ending? .36:.397
     const focus=Math.max(0,1-Math.abs(index-peak)/1.7)
     const lift=level*(1+depth*(focus-.44))*(1+.07*Math.sin(Math.PI*i/16))
@@ -1445,9 +1464,10 @@ class Arrangement {
       start=.182
     }
     const glide=voice==='violin'? .0022*Math.abs(interval):voice==='sax'? .0045:voice==='horn'? .003:.001
-    const slide=slur?Math.sign(interval)*(finger? .013:glide):ornament==='bend'? .012:0
+    const slide=slur&&index!==renew?Math.sign(interval)*(finger? .013:glide)*(.86+.24*motion):ornament==='bend'? .012:0
     const tail=connected?breathe? .082:ending? .21:.076:g.quiet? .46:ending? .31:guitar? .074:.19
-    this.tone(voice,3,midi,gain,length-start,pan,lag+start,tail,slide,{slur,carry:this.carry})
+    const carry=this.carry&&index+1!==renew
+    this.tone(voice,3,midi,gain,length-start,pan,lag+start,tail,slide,{slur,carry,renew:index===renew,motion})
     if(ornament==='answer')this.tone(f.color,3,midi-12,gain*.52,.16,-.21,lag+this.q,.1)
     if(i===this.replyAt&&!this.response)this.reply(midi,gap,lag)
   }
@@ -1638,19 +1658,19 @@ class Muar {
     }
     return false
   }
-  contour(id,note,hold,slur,carry){
+  contour(id,note,hold,slur,carry,motion=0){
     const shape=Muar.pressure[id]
     if(!shape||hold<.25&&!carry)return null
     // Keep pressure through the middle of a bow or breath. Only the last note relaxes.
     const start=slur? .98:shape.start
-    const end=carry? .98:shape.end
-    const lift=.99+.046*Math.sin(this.tick*1.7+note*.69)
+    const end=carry? .98:shape.end-.078*motion
+    const lift=.99+.046*Math.sin(this.tick*1.7+note*.69)+.05*motion
     const curve=4*(lift-(start+end)*.5)
     const fall=carry||!shape.fall?0:1-2**(-shape.fall*Math.min(1,hold/.65)/1200)
-    return {progress:0,rate:1/(hold*this.fs),start,slope:end-start+curve,curve,fall}
+    return {progress:0,rate:1/(hold*this.fs),start,slope:end-start+curve,curve,fall,skew:.63*motion}
   }
   // kind: drums, bass, harmony, lead, percussion, surf
-  hit(id,kind,pitch,level,hold=1.6,release=.02,attack=.001,pan=0,freq=20000,send=0,echo=0,lag=0,slide=0,offset=0,take=id,{slur=false,carry=false}={}) {
+  hit(id,kind,pitch,level,hold=1.6,release=.02,attack=.001,pan=0,freq=20000,send=0,echo=0,lag=0,slide=0,offset=0,take=id,{slur=false,carry=false,motion=0}={}) {
     const b=this.recording(take,pitch),f=this.fs
     const ratio=b.rate/f*Math.pow(2,(pitch-(b.root||0))/12)
     const note=Math.round(pitch),delay=Math.floor(lag*f)
@@ -1680,7 +1700,7 @@ class Muar {
       l:level*Math.sqrt(1-pan),r:level*Math.sqrt(1+pan),
       attack:Math.max(1,attack*f),release:hold*f,tail:release*f,slide,joined,link:0,
       vibrato:kind===3&&hold>.4&&id==='electric'?(4.65+.08*(note%6))*this.P:0,
-      pressure:this.contour(id,note,hold,joined,carry),
+      pressure:this.contour(id,note,hold,joined,carry,motion),
       k:1-Math.exp(-this.P*freq),lowL:0,lowR:0,outL:0,outR:0,send,echo
     })
   }
@@ -1749,8 +1769,10 @@ class Muar {
         const shape=p.pressure
         let tone=p.k,drift=0
         if(shape){
-          const x=shape.progress
-          shape.progress=Math.min(1,x+shape.rate)
+          const progress=shape.progress
+          shape.progress=Math.min(1,progress+shape.rate)
+          // A breath can swell early or late without moving either end of the note.
+          const x=progress+shape.skew*progress*(1-progress)
           const pressure=shape.start+x*(shape.slope-shape.curve*x)
           env*=pressure
           tone*=Math.min(1,.38+.62*pressure)

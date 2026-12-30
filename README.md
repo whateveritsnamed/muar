@@ -89,7 +89,9 @@ Adding a genre keeps the current drummer and bassist when their roles are still 
 
 When the solo changes hands, the next player eases into the phrase. After a scale change, the lead favors a starting note shared by both scales. When a new accompanist comes in, a string note that still fits the chord can fade out more slowly.
 
-Strings and winds can join nearby notes in a single bow or breath. The length of the run and the time to the following note help place bow changes and breaths. Inside a slur, the player keeps the pressure up, starts the next recording inside the sustained sound and times an equal-power crossfade to its actual entrance, including swing. As the phrase ends, volume and brightness ease off together. A wind note can also settle a few cents in pitch.
+Strings and winds can join nearby notes in a single bow or breath. The length of the run and the time to the following note help place bow changes and breaths. On a return, a player can change bow direction or tongue a note near the new accent. Rapid runs stay connected.
+
+Inside a slur, the player keeps the pressure up, starts the next recording inside the sustained sound and times an equal-power crossfade to its actual entrance, including swing. The same phrase can swell earlier or later, with a corresponding change in the overlap between notes. As the phrase ends, volume and brightness ease off together. A wind note can also settle a few cents in pitch.
 
 When the tempo changes, held bows and breaths adjust their remaining duration within the available recording. They keep their pitch and continue from the current pressure. After a rest or a change from plucked to bowed bass, the player uses a fresh attack.
 

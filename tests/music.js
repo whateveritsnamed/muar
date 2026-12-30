@@ -118,6 +118,36 @@ function checkInterpretation(){
   }
   console.log('Returning soloists vary their emphasis and placement while keeping the written line.')
 }
+function checkSoloSlurs(){
+  for(const [m,g,seed] of [[0,6,2026],[2,5,727],[0,3,7123]]){
+    const state={...config(m,g,0,0),seed}
+    const p=new Muar(24000,bank,state),other=new Muar(24000,bank,state)
+    other.score.variation=()=>.27
+    const first=[],changed=new Set()
+    let earliest=0,latest=0
+    for(const notes of performedSteps(p,128*4)){
+      checkStep(other)
+      assert.equal(p.score.seed,other.score.seed,'Dividing a slur changed the composition')
+      const step=(p.tick-1)%128
+      const lead=notes.find(v=>v.kind===3)
+      if(!lead)continue
+      if(lead.pressure){
+        earliest=Math.min(earliest,lead.pressure.skew)
+        latest=Math.max(latest,lead.pressure.skew)
+      }
+      if(!lead.joined){
+        assert.equal(lead.pos,0)
+        assert.equal(lead.slide,0)
+      }
+      if(p.tick<=128)first[step]={note:lead.note,joined:lead.joined}
+      assert.equal(lead.note,first[step].note)
+      if(lead.joined!==first[step].joined)changed.add(step)
+    }
+    assert.ok(earliest<0&&latest>0,'Missing early or late swell')
+    assert.ok(changed.size>=2,'The soloist always divides the line in the same place')
+  }
+  console.log('Returning string and wind phrases change slurs and pressure without rewriting the music.')
+}
 function checkDevelopment(){
   const all=genres.map((_,i)=>i)
   for(const [m,g,c] of [[0,6,0],[2,5,0],[1,[5,6,9],[1,2]],[2,[4,5,6,7],[3,4,7,9]],[4,all,all.map(i=>i+1)]]){
@@ -1248,6 +1278,7 @@ function checkWorklet(){
 checkCombinations()
 checkPhrasing()
 checkInterpretation()
+checkSoloSlurs()
 checkDevelopment()
 checkReharmonization()
 checkMixedLoops()
