@@ -1250,6 +1250,151 @@ async function checkLoading(){
   app.pauseMusic()
   console.log('Background loading, shared requests, late arrivals, cancellation and retry verified.')
 }
+function mobilePlayer(android=false){
+  const events={},actions={},timers=new Map(),outputs=new Set()
+  const listen=(name,fn)=>{events[name]=fn}
+  const session={state:'active',type:'auto',addEventListener:listen}
+  const media={setActionHandler:(name,fn)=>{actions[name]=fn}}
+  const navigator={userAgent:android?'Android':'iPhone',audioSession:android?null:session,mediaSession:media}
+  const document={hidden:false,addEventListener:listen}
+  const button={dataset:{},setAttribute(name,value){this[name]=value},classList:{toggle(){}}}
+  const sink={stream:{getTracks:()=>[]}}
+  let context,audio
+  class Audio{
+    constructor(){audio=this;this.paused=true;this.srcObject=null}
+    async play(){this.paused=false;this.onplaying?.()}
+    pause(){this.paused=true;this.onpause?.()}
+  }
+  class AudioContext{
+    constructor(){
+      context=this
+      this.sampleRate=48000
+      this.destination={}
+      this.currentTime=1
+      this.resumes=0
+    }
+    change(state){this.state=state;this.onstatechange()}
+    async resume(){
+      this.resumes++
+      if(this.blocked)throw new Error('Interaction required')
+      this.change('running')
+    }
+    async suspend(){this.change('suspended')}
+    createMediaStreamDestination(){return sink}
+    createScriptProcessor(){return {connect(){}}}
+    createGain(){
+      return {connect:to=>outputs.add(to),disconnect:to=>outputs.delete(to),
+        gain:{cancelScheduledValues(){},setTargetAtTime(){}}}
+    }
+  }
+  const controls=script.slice(script.indexOf('let playing='),script.indexOf("$('play').onclick="))
+  const handlers=script.slice(script.indexOf('if(media){'),script.indexOf('function refresh(){'))
+  const create=vm.compileFunction(controls+handlers+';updatePlay();return toggleMusic',
+    ['document','window','navigator','$','state','Muar','createSampleLoader','notify','previous','next','setTimeout','clearTimeout','SampleError'])
+  const schedule=(fn,ms)=>{timers.set(ms,fn);return ms}
+  const window={AudioContext,Audio,addEventListener:listen}
+  const toggle=create(document,window,navigator,()=>button,config(0,6),Muar,()=>async()=>{},assert.fail,null,null,schedule,id=>timers.delete(id),Error)
+  function expect(active){
+    assert.equal(button.dataset.playing,String(active))
+    assert.equal(button['aria-label'],active?'Pause':'Play')
+    assert.equal(media.playbackState,active?'playing':'paused')
+  }
+  function hide(hidden){
+    document.hidden=hidden
+    events.visibilitychange()
+  }
+  return {toggle,actions,session,events,hide,expect,outputs,sink,get context(){return context},get audio(){return audio},
+    tick:ms=>{const callback=timers.get(ms);timers.delete(ms);callback?.()}}
+}
+async function checkMobilePlayback(){
+  const ios=mobilePlayer()
+  ios.expect(false)
+  assert.equal(ios.session.type,'auto')
+  await ios.toggle()
+  const ctx=ios.context
+  assert.equal(ios.session.type,'playback')
+  assert.deepEqual([...ios.outputs],[ctx.destination])
+  ios.hide(true)
+  ios.expect(true)
+  ctx.change('interrupted')
+  ios.expect(false)
+  ctx.change('running')
+  ios.expect(true)
+  ios.hide(false)
+  assert.equal(ctx.resumes,1)
+  ios.hide(true)
+  ctx.state='suspended'
+  ios.hide(false)
+  ios.expect(true)
+  assert.equal(ctx.resumes,2)
+  ios.session.state='interrupted'
+  ios.events.statechange()
+  ios.expect(false)
+  ctx.change('interrupted')
+  ios.events.focus()
+  assert.equal(ctx.resumes,2)
+  ios.session.state='active'
+  ios.events.statechange()
+  ios.expect(true)
+  assert.equal(ctx.resumes,3)
+  ios.session.state='interrupted'
+  ios.events.statechange()
+  ctx.change('interrupted')
+  ios.actions.pause()
+  ios.session.state='active'
+  ios.events.statechange()
+  ctx.change('running')
+  ios.events.pageshow()
+  ios.expect(false)
+  await ios.actions.play()
+  ios.events.pageshow()
+  const resumes=ctx.resumes
+  ios.tick(600)
+  await Promise.resolve()
+  assert.equal(ctx.resumes,resumes+1)
+  ctx.currentTime++
+  ios.tick(600)
+  ios.expect(true)
+  ios.hide(true)
+  ctx.change('suspended')
+  ctx.blocked=true
+  ios.hide(false)
+  await Promise.resolve()
+  ios.expect(false)
+  ctx.blocked=false
+  await ios.toggle()
+  ios.expect(true)
+  ios.actions.stop()
+  ios.tick(295)
+  ios.events.pageshow()
+  ios.expect(false)
+  await ios.actions.play()
+  ios.hide(true)
+  ios.hide(false)
+  ios.tick(600)
+  await Promise.resolve()
+  ios.tick(600)
+  ios.expect(false)
+  const android=mobilePlayer(true)
+  await android.actions.play()
+  assert.equal(android.audio.srcObject,android.sink.stream)
+  assert.deepEqual([...android.outputs],[android.sink])
+  android.hide(true)
+  android.expect(true)
+  android.audio.pause()
+  android.tick(295)
+  android.hide(false)
+  android.expect(false)
+  await android.actions.play()
+  android.expect(true)
+  android.audio.onerror()
+  android.expect(true)
+  assert.deepEqual([...android.outputs],[android.context.destination])
+  android.actions.pause()
+  android.events.focus()
+  android.expect(false)
+  console.log('Mobile background playback, interruptions, foreground recovery, system controls and output fallback verified.')
+}
 function checkWorklet(){
   const source=script.slice(script.indexOf('const definitions='),script.indexOf('const path=URL.createObjectURL'))
   const code=vm.runInThisContext('(function(){'+core+source+';return src})()')
@@ -1268,6 +1413,11 @@ function checkWorklet(){
   const meter=createMotion()
   worklet.port.postMessage=data=>meter.push(data)
   for(let i=0;i<800;i++){
+    if(i===50){
+      worklet.port.onmessage({data:{meter:false}})
+      assert.equal(worklet.player.meter,null)
+    }
+    if(i===150)worklet.port.onmessage({data:{meter:true}})
     if(i===200)change(config(3,7,5))
     assert.equal(worklet.process([],[[left,right]]),true)
     assert.ok(left.every(Number.isFinite)&&right.every(Number.isFinite))
@@ -1329,4 +1479,4 @@ checkSettings()
 checkMeshIntro()
 checkWorklet()
 const loadingTimeout=setTimeout(()=>assert.fail('Sample loader did not finish'),10000)
-checkLoading().catch(error=>{console.error(error);process.exitCode=1}).finally(()=>clearTimeout(loadingTimeout))
+checkLoading().then(checkMobilePlayback).catch(error=>{console.error(error);process.exitCode=1}).finally(()=>clearTimeout(loadingTimeout))
