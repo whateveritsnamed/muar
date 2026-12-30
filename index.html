@@ -1319,7 +1319,9 @@ class Arrangement {
     const note=this.harmonyNote(midi)
     const delay=Math.min(.48,this.q*Math.min(gap,8)*.42)
     const length=this.q*Math.min(gap,8)-delay
-    this.tone(this.melodyColor.voice,3,note,.26,length,-.26,lag+delay,.24)
+    const motion=-this.phrasing.motion
+    const entrance=lag+delay-motion*Math.min(.024,delay*.12)
+    this.tone(this.melodyColor.voice,3,note,.26+.037*motion,length,-.26,entrance,.24,0,{motion})
   }
   // Answer on the actual beat so tempo edits also move the answering player.
   trade(i,midi){
@@ -1342,8 +1344,10 @@ class Arrangement {
     const pan=backing?-.32:this.guest? .23:-.22
     const end=i===at?next:16
     const beats=end-i+this.swing(end)-this.swing(i)
-    const strength=(backing? .205:.304)*(i===at?1:.86)
-    this.tone(this.partner,this.partnerKind,i===at?first:second,strength,this.q*Math.min(6,beats*.83),pan,lag,.137)
+    const motion=-this.phrasing.motion
+    const strength=(backing? .205:.304)*(i===at?1+.12*motion:.86-.12*motion)
+    const entrance=lag-motion*(i===at? .013:.005)
+    this.tone(this.partner,this.partnerKind,i===at?first:second,strength,this.q*Math.min(6,beats*.83),pan,entrance,.137,0,{motion})
   }
   swing(i){
     if(this.kit.name==='Jazz'&&i%4===2)return .54
@@ -1403,6 +1407,28 @@ class Arrangement {
     const following=this.q*Math.min(8,(this.steps[index+2]??16)-next)
     return this.stroke>.58*limit&&this.stroke+following>limit
   }
+  decorate(ornament,n,midi,gain,pan,lag){
+    const {motion}=this.phrasing
+    const voice=this.soloist
+    const stretch=this.developing?1-.19*motion:1
+    const neighbor=direction=>{
+      const other=this.pitch(n-direction,0)
+      if(this.developing&&motion<-.16&&other>=52&&other<=76&&Math.abs(other-midi)<=2)return other
+      return this.pitch(n+direction,0)
+    }
+    if(ornament==='grace'){
+      const level=gain*(.39+.108*motion)
+      this.tone(voice,3,neighbor(-1),level,.052*stretch,pan,lag+.012*motion,.038,0,{motion})
+      return .058*stretch
+    }
+    if(ornament!=='turn'&&ornament!=='tremolo')return 0
+    // Let the two quick strokes trade emphasis without pushing the next beat back.
+    const second=ornament==='turn'?neighbor(1):midi
+    const spacing=(.094+.014*motion)*stretch
+    this.tone(voice,3,midi,gain*(.68+.134*motion),.084*stretch,pan,lag,.034,0,{motion})
+    this.tone(voice,3,second,gain*(.48-.12*motion),.075*stretch,pan,lag+spacing,.041,0,{motion:-motion})
+    return .182*stretch
+  }
   melody(i,bar,degree,lag,thin){
     const g=this.lead,f=this.melodyColor
     if(!i){
@@ -1460,23 +1486,15 @@ class Arrangement {
     const pan=this.guest?-.22:.23
     const ornament=this.guest&&!answer&&!index&&length>.36&&!this.previousScale?f.ornament:null
     if(this.handoff&&!index)lag+=Math.min(.035,this.q*.18)
-    let start=0
-    if(ornament==='grace'){
-      this.tone(voice,3,this.pitch(n-1,0),gain*.39,.052,pan,lag,.038)
-      start=.058
-    }else if(ornament==='turn'||ornament==='tremolo'){
-      const step=ornament==='turn'?1:0
-      this.tone(voice,3,midi,gain*.73,.084,pan,lag,.034)
-      this.tone(voice,3,this.pitch(n+step,0),gain*.47,.075,pan,lag+.097,.041)
-      start=.182
-    }
+    const start=ornament?this.decorate(ornament,n,midi,gain,pan,lag):0
     const glide=voice==='violin'? .0022*Math.abs(interval):voice==='sax'? .0045:voice==='horn'? .003:.001
-    const slide=slur&&index!==renew?Math.sign(interval)*(finger? .013:glide)*(.86+.24*motion):ornament==='bend'? .012:0
+    const bend=ornament==='bend'? .011+.005*motion:0
+    const slide=slur&&index!==renew?Math.sign(interval)*(finger? .013:glide)*(.86+.24*motion):bend
     const tail=connected?breathe? .082:ending? .21:.076:g.quiet? .46:ending? .31:guitar? .074:.19
     const carry=this.carry&&index+1!==renew
     const release=connected?tail:tail*(1-.28*motion)
     this.tone(voice,3,midi,gain,length-start,pan,lag+start,release,slide,{slur,carry,renew:index===renew,motion})
-    if(ornament==='answer')this.tone(f.color,3,midi-12,gain*.52,.16,-.21,lag+this.q,.1)
+    if(ornament==='answer')this.tone(f.color,3,midi-12,gain*(.5-.087*motion),.16,-.21,lag+this.q+.014*motion,.1)
     if(i===this.replyAt&&!this.response)this.reply(midi,gap,lag)
   }
   step(){

@@ -85,6 +85,8 @@ The acoustic kit cycles through separate recordings of the same strokes. The pla
 
 Each soloist remembers recent rhythms, including phrases that return on another beat. Longer notes, accents from the selected influence and cues from the rhythm section help shape the next emphasis. Timing and intensity move together across the line. A separate seeded sequence keeps these performance choices independent of the composition.
 
+Guests can lean into a grace note, shift the emphasis between two quick strokes or change the depth of a bend. Once the theme starts developing, a turn can use the scale step above or below the main note. The answering player leaves more space after an emphatic attack and comes in sooner after a gentle one.
+
 Adding a genre keeps the current drummer and bassist when their roles are still available. With evolution on, each selected influence takes a two-bar solo before the rotation repeats. Adding an influence during a solo lets the current guest finish if still selected, then gives the newcomer the next solo.
 
 When the solo changes hands, the next player eases into the phrase. After a scale change, the lead favors a starting note shared by both scales. When a new accompanist comes in, a string note that still fits the chord can fade out more slowly.

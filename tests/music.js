@@ -698,6 +698,35 @@ function checkTrading(){
   assert.ok(pivots>=50&&common>=pivots*.8)
   console.log('Partners answer in the gaps and shared notes connect changes of scale.')
 }
+function checkGuestPhrasing(){
+  for(let f=1;f<influences.length;f++){
+    const {voice,ornament,color}=influences[f]
+    const p=new Muar(48000,bank,{...config(1,[6,9,5],f,0),seed:2026,bpm:60})
+    const readings=[]
+    let written
+    for(let i=0;i<8*128;i++){
+      checkStep(p)
+      if(i%128<64||i%128>=80||i%16!==p.score.steps[0])continue
+      const line=p.voices.filter(v=>v.kind===3&&v.id===voice)
+      const notes=line.map(v=>[v.note,v.release])
+      if(written)assert.deepEqual(notes,written)
+      written=notes
+      if(ornament==='bend'){
+        assert.ok(line[0].slide>0&&line[0].slide<=.016)
+        readings.push(line[0].slide)
+        continue
+      }
+      if(ornament==='answer')line.push(p.voices.find(v=>v.kind===3&&v.id===color))
+      assert.equal(line.length,ornament==='turn'||ornament==='tremolo'?3:2)
+      const spacing=(line[0].age-line[1].age)/p.fs
+      assert.ok(spacing>.026&&spacing<.31)
+      readings.push(spacing)
+    }
+    assert.equal(readings.length,8)
+    assert.ok(new Set(readings).size>=5,'Identical ornament on '+voice)
+  }
+  console.log('All ten guest parts can vary ornaments without changing the written notes.')
+}
 function checkSoloRotation(){
   for(let size=1;size<influences.length;size++){
     const colors=Array.from({length:size},(_,i)=>i+1)
@@ -1321,6 +1350,7 @@ checkSlurs()
 checkBlends()
 checkDuets()
 checkTrading()
+checkGuestPhrasing()
 checkSoloRotation()
 checkHandoffs()
 checkRhythm()
