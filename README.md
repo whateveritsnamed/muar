@@ -43,6 +43,8 @@ Try **Hip-Hop** with **Jazz** and uncheck **Classical**. Add **Italian** and **G
 
 With evolution on, the theme develops in eight-bar phrases. The player remembers the opening intervals and adapts them to the chords that follow. The third phrase shifts the harmony and turns the melody in the opposite direction. The fourth brings the theme back. In a mix of genres, the bass player can change every two phrases and the drum kit every four. With **Normal**, the lead and backing instruments within a genre change every 10 to 15 minutes.
 
+Between changes of theme, soloists pick up short fragments from the previous bar. A player can answer with the same spacing, turn the intervals upside down or start a beat later. The returning melody keeps its opening shape while the rest of the phrase develops.
+
 ## Controls
 
 - **New track** generates another arrangement without changing the selections, tempo or levels. During playback it starts on the next beat. While paused it waits for **Play**.

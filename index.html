@@ -669,6 +669,7 @@ class Arrangement {
     const path=this.choose(available)
     this.changes=[path,...this.changes.slice(0,3)]
     this.startPhrase=this.phrase
+    this.played=[]
     this.bridge=false
     this.order=this.choose([[0,0,1,1,2,2,3,3],[0,1,2,2,0,1,3,0],[0,0,1,1,2,3,2,3],[0,1,2,3,0,1,2,3]])
     this.setChords(path)
@@ -1020,6 +1021,45 @@ class Arrangement {
       this.tone(voice,2,note<54?note+12:note,.146,this.q*2.35,-.32,lag+.01,.19)
     }
   }
+  developLine(steps,bar,pass){
+    const pair=bar>>1,answer=bar%2
+    const turn=(pass+pair+this.figure+this.part+Math.floor(pass/4))%5
+    const call=this.played
+    if((answer||bar===4)&&call.length>=2){
+      // Quote the intervals and spacing actually played, including changes made to fit the chord.
+      const start=turn%2?Math.max(0,call.length-3):0
+      const fragment=call.slice(start,start+3)
+      const sign=turn===1||turn===4?-1:1
+      this.quotation=fragment.map(note=>sign*(note.n-fragment[0].n))
+      const entry=answer?[2,4,0,6,2][turn]:0
+      const echo=fragment.map(note=>entry+note.i-fragment[0].i).filter(i=>i<=12)
+      if(echo.length>1){
+        if(answer&&turn!==2)return echo
+        if(!answer&&turn!==4)return echo.concat(echo.at(-1)<=10?[14]:[])
+      }
+    }
+    if(steps.length<2)return steps
+    if(turn===0&&steps.length>2)return steps.filter((_,j)=>j!==1)
+    if(turn===1||answer){
+      const shift=steps[0]>=2?-2:2
+      return steps.map(i=>i+shift).filter(i=>i<=14)
+    }
+    if(turn===2)return steps.slice(0,Math.max(2,steps.length-1))
+    const line=steps.slice()
+    const gap=line.findIndex((n,j)=>j&&n-line[j-1]>=4)
+    if(turn===3&&gap>0&&line.length<6)line.splice(gap,0,line[gap]-2)
+    else if(line.at(-1)<=10&&line.length<6)line.push(line.at(-1)+3)
+    else if(line[1]-line[0]>=3)line[1]--
+    return line
+  }
+  planMelody(bar){
+    const pass=this.player.s.evolution?this.phrase-this.startPhrase:0
+    const line=this.melodySteps(bar)
+    const reprise=pass%4===3&&bar<2
+    this.quotation=null
+    this.steps=pass&&!reprise&&bar!==7&&line.length?this.developLine(line,bar,pass):line
+    this.played=[]
+  }
   // The call returns in bars three and five. Let the final answer ring into the next phrase.
   melodySteps(bar){
     const answer=bar%2===1,f=this.melodyColor
@@ -1056,9 +1096,10 @@ class Arrangement {
     const direction=reverse===this.bridge?1:-1
     const goal=answer?this.contour.at(-1):this.contour[0]
     // Recall the intervals the soloist played after adapting the theme to the harmony.
+    const quote=this.quotation?.[index]
     const recall=!answer&&bar<6&&index<3&&this.subject[index]!==undefined
     const interval=recall?this.subject[index]-this.subject[0]:this.contour[index]-this.contour[0]
-    const target=index?this.barStart+direction*interval:null
+    const target=index?this.barStart+(quote??direction*interval):null
     const unison=index===1&&!answer&&!ending&&!interval
     const root=this.pitch(degree,0)
     const next=this.chords[(bar+1)%8]
@@ -1078,7 +1119,7 @@ class Arrangement {
       if(!chordTone&&(!index||ending||previous.passing))continue
       if(passing&&(gap>=4||distance!==1))continue
       if(extension&&distance>2)continue
-      const shape=index?Math.abs(n-target)*(recall?4.6:3):offset===(goal+7)%7?0:4
+      const shape=index?Math.abs(n-target)*(quote!==undefined?5.2:recall?4.6:3):offset===(goal+7)%7?0:4
       const outside=Math.max(0,midi-74,54-midi,Math.abs(midi-center)-8)
       const register=Math.max(0,Math.abs(midi-center)-4)*3.2+outside*45
       const repeat=previous&&!distance?(bar===7&&!ending?30:unison?1:ending?21:15):0
@@ -1140,6 +1181,7 @@ class Arrangement {
     const gap=(this.steps[index+1]??16)-i
     const previous=this.lastNote
     const {midi,n}=this.leadNote(degree,bar,index,gap)
+    this.played.push({i,n})
     const useColor=f.voice&&(bar===4||bar===5)
     const voice=useColor?f.voice:this.voice
     const connected=['violin','horn','reed','sax','flute','bamboo','accordion','haze'].includes(voice)
@@ -1185,7 +1227,7 @@ class Arrangement {
     const degree=this.chords[bar],next=this.chords[(bar+1)%8]
     if(!i){
       this.assignParts(bar)
-      this.steps=this.melodySteps(bar)
+      this.planMelody(bar)
     }
     const beat=i>>2
     const elapsed=this.q*(1+this.flex*(this.timing[beat+1]-this.timing[beat])*.25)

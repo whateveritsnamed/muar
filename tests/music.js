@@ -73,6 +73,42 @@ function checkPhrasing(){
   }
   console.log('Melodic intervals, sustained notes and repeated phrases verified across 1,500 arrangements.')
 }
+function checkDevelopment(){
+  const all=genres.map((_,i)=>i)
+  for(const [m,g,c] of [[0,6,0],[2,5,0],[1,[5,6,9],[1,2]],[2,[4,5,6,7],[3,4,7,9]],[4,all,all.map(i=>i+1)]]){
+    const p=new Muar(44100,bank,{...config(m,g,c,1),seed:2026})
+    const lines=new Set(),rhythms=new Set()
+    let replies=0,last
+    for(let phrase=0;phrase<16;phrase++){
+      const pitches=[],onsets=[]
+      for(let i=0;i<128;i++){
+        const call=p.score.played
+        checkStep(p)
+        const {steps,quotation,lastNote,scale,root}=p.score
+        if(i%16===0){
+          assert.ok(steps.length<=6)
+          assert.ok(steps.every((v,j)=>v>=0&&v<16&&(!j||v-steps[j-1]>=2)))
+          if(quotation){
+            const matches=call.some((start,k)=>[1,-1].some(sign=>quotation.every((n,j)=>
+              n===sign*(call[k+j]?.n-start.n))))
+            assert.ok(matches,'Reply did not quote the preceding line')
+            replies++
+          }
+        }
+        if(!lastNote||lastNote===last)continue
+        if(last)assert.ok(Math.abs(lastNote.midi-last.midi)<=6)
+        assert.ok(scale.includes((lastNote.midi-root)%12))
+        pitches.push(lastNote.midi)
+        onsets.push(i)
+        last=lastNote
+      }
+      lines.add(pitches.join())
+      rhythms.add(onsets.join())
+    }
+    assert.ok(lines.size>=10&&rhythms.size>=9&&replies>=16,'Solo stopped developing')
+  }
+  console.log('Long solos quote earlier phrases and vary their timing without leaving the shared scale.')
+}
 function checkMixedLoops(){
   const all=genres.map((_,i)=>i),colors=all.map(i=>i+1)
   for(const style of [[0,3,4,5,6,7,9],[0,2,4,5,7,8,9],[6,8],all]){
@@ -839,6 +875,7 @@ function checkWorklet(){
 }
 checkCombinations()
 checkPhrasing()
+checkDevelopment()
 checkMixedLoops()
 checkHarmony(process.argv.includes('--sweep'))
 checkInstruments()
