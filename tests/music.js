@@ -326,6 +326,27 @@ function checkBowStrokes(){
   }
   console.log('Bowed phrases keep their pressure through slurs and alternate short strokes.')
 }
+function checkWindTakes(){
+  const p=new Muar(48000,bank,config(2,5))
+  const select=(id,midi,hold,slur=false)=>p.score.articulation(id,3,midi,.36,hold,slur)
+  for(const [id,midi] of [['sax',61],['flute',70],['reed',65]]){
+    const first=select(id,midi,.16)
+    const second=select(id,midi,.16)
+    assert.ok(first.endsWith('Short')&&second.endsWith('Short'))
+    assert.notDeepEqual(p.recording(first,midi).L,p.recording(second,midi).L)
+    assert.ok(!select(id,midi,.16,true).endsWith('Short'))
+  }
+  assert.equal(select('flute',62,.28),'flutePlain')
+  assert.equal(select('flute',62,.81),'flute')
+  assert.equal(select('horn',60,.18),'hornShort')
+  assert.equal(select('horn',67,.18),'horn')
+  for(let midi=53;midi<=76;midi++){
+    assert.ok(Math.abs(p.recording('horn',midi).root-midi)<2.6)
+    assert.ok(Math.abs(p.recording('reed',midi).root-midi)<2.6)
+    if(midi>=56)assert.ok(Math.abs(p.recording('sax',midi).root-midi)<1.02)
+  }
+  console.log('Wind attacks, slurs and sample coverage verified.')
+}
 function checkBlends(){
   assert.deepEqual(toggleSelection('genre',[5],5),[5])
   assert.deepEqual(toggleSelection('genre',[5],1),[1,5])
@@ -1056,6 +1077,7 @@ checkMixedLoops()
 checkHarmony(process.argv.includes('--sweep'))
 checkInstruments()
 checkBowStrokes()
+checkWindTakes()
 checkBlends()
 checkDuets()
 checkTrading()
