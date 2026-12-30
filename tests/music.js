@@ -845,6 +845,40 @@ function checkRhythm(){
   }
   console.log('Drum takes, shared phrasing and downbeats verified from 60 to 180 BPM.')
 }
+function checkRhythmReturns(){
+  for(const g of [3,4,5,7,[5,7]]){
+    const state=config(2,g,0,0)
+    const p=new Muar(44100,bank,state),other=new Muar(44100,bank,state)
+    other.score.rhythmVariation=()=>.5
+    const last=[]
+    let accents=0,supported=0,held=0,placed=0
+    for(let i=0;i<128*8;i++){
+      checkStep(p)
+      checkStep(other)
+      assert.equal(p.score.seed,other.score.seed)
+      assert.equal(p.score.performanceSeed,other.score.performanceSeed)
+      const t=i%128
+      const focus=i%16===p.score.rhythm.focus
+      const bass=p.voices.find(v=>v.kind===1)
+      const kit=p.voices.filter(v=>v.kind===0)
+      const prev=last[t]
+      if(prev){
+        assert.deepEqual(kit.map(v=>v.id),prev.kit.map(v=>v.id))
+        assert.equal(bass?.note,prev.bass?.note)
+        if(bass&&bass.release!==prev.bass.release)held++
+        if(kit.some((v,j)=>v.age!==prev.kit[j].age))placed++
+        if(focus&&!prev.focus&&bass){
+          accents++
+          if(bass.l>prev.bass.l)supported++
+        }
+      }
+      last[t]={focus,bass,kit}
+    }
+    assert.ok(held&&placed,'The rhythm section repeated an identical performance')
+    assert.ok(accents&&supported>accents*.64,'The bass missed the soloist’s new accents')
+  }
+  console.log('Bass and drums respond to returning solo accents and preserve the groove with evolution off.')
+}
 function checkEnsemble(){
   const band=new Muar(44100,bank,config(2,[5,6,9],[1,2]))
   const dynamics=[]
@@ -1377,6 +1411,7 @@ checkGuestPhrasing()
 checkSoloRotation()
 checkHandoffs()
 checkRhythm()
+checkRhythmReturns()
 checkEnsemble()
 checkAccompaniment()
 checkBass()

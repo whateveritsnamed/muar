@@ -561,6 +561,7 @@ class Arrangement {
     this.colorOffset=0
     this.seed=[s.mood,...s.genre,31,...s.influence].reduce((a,b)=>(Math.imul(a,31)+b)>>>0,s.seed)
     this.performanceSeed=this.seed
+    this.rhythmSeed=this.seed^0x9e3779b9
     this.readings=Object.create(null)
     this.attacks=Object.create(null)
     this.scale=this.sharedScale()
@@ -676,10 +677,14 @@ class Arrangement {
     return this.seed/4294967296
   }
   choose(list){return list[Math.floor(this.random()*list.length)]}
-  // Performance choices must not change the next theme or the rhythm section.
+  // The players can react to one another without using up the composer's random sequence.
   variation(){
     this.performanceSeed=(Math.imul(this.performanceSeed,22695477)+1)>>>0
     return this.performanceSeed/4294967296
+  }
+  rhythmVariation(){
+    this.rhythmSeed=(Math.imul(this.rhythmSeed,1664525)+1013904223)>>>0
+    return this.rhythmSeed/4294967296
   }
   sharedScale(){
     if(this.colors[0].modes){
@@ -839,7 +844,7 @@ class Arrangement {
     const filter=id==='bass2'?265:id==='bass0'?490:id==='pulse'?2700:name==='Lo-Fi'?2600:name==='Ambient'?3400:id==='electric'||id==='violin'?4900:8400
     const color=kind===1?1:Math.min(1,.43+level*1.7)
     const body=p.bank[id].body
-    const struck=motion&&['nylon','electric','drive','sitar','harp','steel','zither','folk','grand','piano','tines'].includes(body||id)
+    const struck=motion&&['nylon','electric','drive','sitar','harp','steel','zither','folk','grand','piano','tines','electricBass','upright','celloPizz'].includes(body||id)
     const contact=struck?motion:0
     const cutoff=filter*(.52+.48*p.s.density)*color*(.86+.25*this.random())*(1+.29*contact)
     const detune=(this.random()-.5)*(name==='Lo-Fi'? .19:.046)
@@ -893,6 +898,31 @@ class Arrangement {
     this.bassSteps.push(this.cue)
     this.bassSteps.sort((a,b)=>a-b)
   }
+  planRhythm(bar){
+    const line=this.phrasing
+    const focus=line?this.steps[line.peak]:-1
+    const last=this.rhythm
+    const feel=bar%2&&last?last.feel:this.rhythmVariation()*2-1
+    const touch=line?line.motion:-(last?.touch||0)
+    const drive=.56*feel+.44*touch
+    const strength=this.kit.dance? .36:this.low.dance? .58:1
+    const lead=line?line.lean:0
+    const delay=Math.min(.012,this.q*.078)*strength*(.64*lead-.48*feel)
+    const level=1+strength*(drive*.065+(this.steps.length>=5?-.055:this.steps.length<=2? .045:0))
+    this.rhythm={focus,feel,touch,drive,strength,delay,level}
+  }
+  support(i){
+    const {focus,strength}=this.rhythm
+    if(i===this.cue||i===focus)return strength
+    if(focus>=0&&Math.abs(i-focus)===1)return .37*strength
+    return this.steps.includes(i)?-.25*strength:0
+  }
+  rhythmDelay(i){
+    if(!i||this.kit.dance)return 0
+    const {delay,strength}=this.rhythm
+    // Give the soloist a little time on the accent, then come back to the downbeat.
+    return delay*Math.sin(Math.PI*i/16)+this.support(i)*Math.min(.011,this.q*.071)*strength
+  }
   drums(i,bar,lag,fill,thin){
     const p=this.player,g=this.kit,f=this.drumColor,name=g.name
     const beat=g.beats[this.beat],jazz=name==='Jazz',rock=name==='Rock',film=name==='Cinematic'
@@ -900,7 +930,11 @@ class Arrangement {
     const sparse=this.bridge&&bar<2
     const old=this.outgoing
     const entry=old?1-(old.quiet? .73:.48)*Math.max(0,1-i/12):1
-    const space=this.holdBack&&i>=8? .72:1
+    const {level,drive,strength}=this.rhythm
+    const support=this.support(i)
+    const space=(this.holdBack&&i>=8? .72:1)*level
+    const delay=this.rhythmDelay(i)
+    lag=Math.max(0,lag+delay)
     const hit=(id,kind,note,gain,...args)=>p.hit(id,kind,note,gain*space*entry*(.58+.42*this.expression),...args)
     if(old&&!old.quiet&&i<8&&old.hats[i]==='x'&&g.hats[i]!=='x'){
       p.hit(old.name==='Jazz'?'ride':'closedHat',0,-1,.064*(1-i/8),.29,.1,.001,-.29,7800,.18)
@@ -911,16 +945,17 @@ class Arrangement {
     if(!thin&&!lift&&(!sparse||i%8===0)&&(cue||kick||i===14&&bar===7&&this.version===2)){
       const gain=(main? .5:.355)*(jazz? .61:g.quiet? .45:rock?1.45:g.kick==='hard'? .69:dance? .74:.89)
       const accent=dance||!i?1:cue? .81:main? .89:(bar+i)%3? .77:.57
-      hit(g.kick,0,main?0:-.7,gain*accent,dance? .24:.42,.075,.0003,0,15000,.045,0,main?0:lag)
+      const weight=dance?1:1+.16*support+(main?0:.075*drive)
+      hit(g.kick,0,main?0:-.7,gain*accent*weight,dance? .24:.42,.075,.0003,0,15000,.045,0,main?Math.max(0,delay):lag)
       p.dip=entry*(main?1:.6)*(jazz||rock||g.quiet? .23:dance? .84:.67)
     }
     const backbeat=film?i===12&&bar%2:jazz?i===(bar%2?4:12):i===4||i===12
     if(!thin&&(!sparse||i===12)&&backbeat){
       const rim=g.snare==='rim'
       const v=g.snare==='snare'? .35:rim? .165:jazz? .156:.135
-      const touch=(i===4? .88:1)*(.92+.15*this.random())
+      const touch=(i===4? .88:1)*(.92+.15*this.random())*(1+.14*support+(i===4?-.095:.095)*drive*strength)
       const drum=rim?'stick':film?'cajon':g.snare
-      const drag=rim? .018:rock? .004:jazz? .013:.009
+      const drag=(rim? .018:rock? .008:jazz? .013:.009)-drive*.006*strength
       hit(drum,0,this.random()-.5,v*touch*(g.quiet? .48:1),.29,.066,.0002,.045,11600,.23,.012,lag+drag)
       if(dance)hit('clap',0,-2.5,.073,.18,.06,.001,-.45,8600,.49,.07,lag+.018)
       if(rim)hit('brush',4,-1.7,.084,.23,.076,.001,-.15,6400,.28,0,lag+.014)
@@ -940,8 +975,10 @@ class Arrangement {
       const gain=accent*(thin? .48:1)*(g.quiet? .45:1)*(.78+.36*this.random())
       const hat=pattern.dance?'hat':i%8===2?'looseHat':'closedHat'
       const cymbal=swing?'ride':open&&pattern.dance?'open':hat
-      const level=gain*(film? .43:swing?main?1.06:.44:1)
-      hit(cymbal,0,(swing?-2:0)+this.random()-.5,level,swing? .85:open? .28:.09,swing? .37:.054,.0003,-.36,11200,.18,0,lag)
+      const stroke=1+.22*support+(main?-.094:.094)*drive*strength
+      const volume=gain*stroke*(film? .43:swing?main?1.06:.44:1)
+      const ring=(swing? .85:open? .28:.09)*(1+drive*strength*.19)
+      hit(cymbal,0,(swing?-2:0)+this.random()-.5,volume,ring,swing? .37:.054,.0003,-.36,11200,.18,0,lag)
       if(swing&&i%8===4)hit('closedHat',0,-.4,.109,.13,.04,.0007,.19,9800,.09,0,lag+.009)
     }
     if(dance&&!thin&&i%2&&(i%4===3||bar%2)){
@@ -950,7 +987,7 @@ class Arrangement {
     }
     if(f.accents?.includes(i)&&!thin){
       const id=(main?f.drum:f.offbeat||f.drum)||'shaker'
-      const gain=id==='shaker'? .105:main? .12:.076
+      const gain=(id==='shaker'? .105:main? .12:.076)*(1+.23*support-.095*drive)
       hit(id,4,this.random()*.72-.36,gain,main? .28:.16,.054,.0004,.3,8200,.17,.025,lag)
     }
     if(fill&&!thin&&(i===13||i===14||i===15&&rock)){
@@ -1006,11 +1043,18 @@ class Arrangement {
     const pluck=slow&&name!=='Ambient'&&(this.bridge||bar===4||bar===5||name==='Cinematic'&&this.player.bpm>112)
     const bow=slow&&!pluck
     const joined=bow&&index>0&&(steps<=3||Math.abs(midi-previous)<=5)
-    const length=this.q*steps*(bow? .99:name==='Techno'? .81:i%2? .63:.87)
+    const {level,drive,strength}=this.rhythm
+    const support=this.support(i)
+    const weight=support*.58+drive*.28+(index%2?-.14:.14)*strength
+    const gate=name==='Techno'? .81:i%2? .63:.85
+    const sustain=gate+weight*.115-(passing? .075:0)*strength
+    const length=this.q*steps*(bow? .99:Math.min(.97,sustain))
     const gain=slow? .374:jazz? .305:name==='Rock'? .299:name==='Hip-Hop'? .235:i%2? .172:.288
     const accent=index===0?1:i===this.cue? .97:passing? .73:slow? .81:.86
-    const tail=bow? .246:pluck? .135:.052
-    this.tone(pluck?'celloPizz':g.bass,1,midi,gain*accent,length,0,lag,tail,0,{slur:joined,carry:bow&&!last})
+    const tail=(bow? .246:pluck? .135:.052)*(1+.23*weight)
+    const volume=gain*accent*level*(1+.22*weight)
+    const entrance=lag+this.rhythmDelay(i)+(jazz? .004:0)-.004*weight
+    this.tone(pluck?'celloPizz':g.bass,1,midi,volume,length,0,entrance,tail,0,{slur:joined,carry:bow&&!last,motion:weight})
   }
   chord(degree){
     const g=this.backing.name
@@ -1533,6 +1577,7 @@ class Arrangement {
       this.planMelody(bar)
       this.planGroove(bar)
       this.planPhrasing(bar)
+      this.planRhythm(bar)
     }
     const beat=i>>2
     const elapsed=this.q*(1+this.flex*(this.timing[beat+1]-this.timing[beat])*.25)
