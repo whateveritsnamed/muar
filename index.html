@@ -2227,14 +2227,15 @@ function restoreSelection(){
   return mix
 }
 let state=restoreSelection()
-let playing=false,busy=false,ctx,node,gain,audioTimer,legacy
+let playing=false,busy=false,playRequested=false,ctx,node,gain,audioTimer,legacy
 let bank={},opening,workletReady,audioRequest=0
 const loadSamples=createSampleLoader(samples=>{
   if(bank)Object.assign(bank,samples)
   else node.port.postMessage({samples},sampleBuffers(samples))
 })
-let media=null
+let media=null,session=null,output=null,clockTimer,interrupted=false
 try{media=navigator.mediaSession||null}catch{}
+try{session=navigator.audioSession||null}catch{}
 async function syncAudio(){
   const request=++audioRequest
   const config={...state,levels:state.levels.slice(),paused:!playing}
@@ -2244,7 +2245,7 @@ async function syncAudio(){
     if(busy&&!node)connectPlayer(config,worklet)
     else if(legacy)legacy.update(config)
     else if(node)node.port.postMessage(config)
-    if(busy){playing=true;level(.078)}
+    if(busy){playRequested=true;level(.078)}
   }catch(error){
     if(request!==audioRequest)return
     if(busy)pauseMusic()
@@ -2254,13 +2255,14 @@ async function syncAudio(){
     if(request===audioRequest&&busy){
       opening=null
       busy=false
-      updatePlay()
+      if(ctx.state==='running'||document.hidden)updatePlay()
+      else restorePlayback()
     }
   }
 }
 function level(seconds=.025){
   if(gain){
-    const target=playing?.65:0
+    const target=playRequested?.65:0
     gain.gain.cancelScheduledValues(ctx.currentTime)
     gain.gain.setTargetAtTime(target,ctx.currentTime,seconds)
   }
@@ -2271,8 +2273,9 @@ async function registerWorklet(){
     const src='const {genres,influences,evolution,progressions}='+definitions+';\n'+Arrangement.toString()+'\n'+Muar.toString()+'\n'+
     'class Source extends AudioWorkletProcessor{'+
       'constructor(opts){super();const {bank,state}=opts.processorOptions;this.player=new Muar(sampleRate,bank,state);'+
-      'this.port.onmessage=({data})=>{if(data.samples)Object.assign(bank,data.samples);else this.player.update(data)};'+
-      'this.player.meter=(i,a)=>this.port.postMessage([currentTime+i/sampleRate,a])}'+
+      'const meter=(i,a)=>this.port.postMessage([currentTime+i/sampleRate,a]);this.player.meter=meter;'+
+      'this.port.onmessage=({data})=>{if(data.samples)Object.assign(bank,data.samples);'+
+      'else if("meter" in data)this.player.meter=data.meter?meter:null;else this.player.update(data)}}'+
       'process(inputs,outputs){const [l,r]=outputs[0];this.player.render(l,r);return true}'+
     '} registerProcessor("muar",Source)'
     const path=URL.createObjectURL(new Blob([src],{type:'text/javascript'}))
@@ -2282,10 +2285,47 @@ async function registerWorklet(){
   }
   return false
 }
+// On Android, send the live stereo mix through a media element for system playback controls.
+function androidOutput(){
+  if(!/Android/i.test(navigator.userAgent)||!ctx.createMediaStreamDestination||!window.Audio)return null
+  const audio=new window.Audio()
+  if(!('srcObject' in audio))return null
+  const sink=ctx.createMediaStreamDestination()
+  audio.srcObject=sink.stream
+  audio.onpause=()=>{if(audio.paused)pauseMusic()}
+  audio.onplaying=updatePlay
+  audio.onerror=()=>directOutput(audio)
+  return {audio,sink}
+}
+function directOutput(audio){
+  if(output?.audio!==audio)return
+  const {sink}=output
+  output=null
+  audio.onpause=audio.onplaying=audio.onerror=null
+  audio.pause()
+  audio.srcObject=null
+  for(const track of sink.stream.getTracks())track.stop()
+  if(gain){
+    gain.disconnect(sink)
+    gain.connect(ctx.destination)
+  }
+  updatePlay()
+}
 async function initialize(){
   const Ctx=window.AudioContext||window.webkitAudioContext
-  if(!ctx)ctx=new Ctx({latencyHint:'playback'})
+  if(!ctx){
+    try{if(session)session.type='playback'}catch{}
+    ctx=new Ctx({latencyHint:'playback'})
+    ctx.onstatechange=updatePlay
+    try{output=androidOutput()}catch{}
+  }
   const start=ctx.resume()
+  if(output){
+    const {audio}=output
+    try{
+      audio.play().catch(()=>{if(busy||playRequested)directOutput(audio)})
+    }catch{directOutput(audio)}
+  }
   workletReady??=registerWorklet().catch(()=>false)
   let timer
   try{
@@ -2299,7 +2339,7 @@ function connectPlayer(state,worklet){
     try{
       node=new AudioWorkletNode(ctx,'muar',{numberOfInputs:0,numberOfOutputs:1,outputChannelCount:[2],processorOptions:{bank,state}})
       node.port.onmessage=e=>motion.push(e.data)
-      node.onprocessorerror=()=>{playing=false;updatePlay();notify('Audio processing failed. Reload the page.')}
+      node.onprocessorerror=()=>{pauseMusic();notify('Audio processing failed. Reload the page.')}
       bank=null
     }catch(error){node=null}
   }
@@ -2307,20 +2347,18 @@ function connectPlayer(state,worklet){
     legacy=new Muar(ctx.sampleRate,bank,state)
     node=ctx.createScriptProcessor(4096,0,2)
     node.onaudioprocess=e=>{
-      legacy.meter=(i,arr)=>motion.push([e.playbackTime+i/ctx.sampleRate,arr])
+      legacy.meter=document.hidden?null:(i,arr)=>motion.push([e.playbackTime+i/ctx.sampleRate,arr])
       legacy.render(e.outputBuffer.getChannelData(0),e.outputBuffer.getChannelData(1))
     }
   }
   gain=ctx.createGain();gain.gain.value=0
-  node.connect(gain);gain.connect(ctx.destination)
-  ctx.onstatechange=()=>{
-    if(ctx.state==='interrupted'||(ctx.state==='suspended'&&!busy&&playing)){
-      playing=false;updatePlay()
-    }
-  }
+  node.connect(gain);gain.connect(output?.sink||ctx.destination)
+  if(document.hidden&&!legacy)node.port.postMessage({meter:false})
 }
 
 function updatePlay(){
+  // An interruption can end without a second Play gesture. A manual pause must persist.
+  playing=playRequested&&!busy&&ctx.state==='running'&&session?.state!=='interrupted'&&!output?.audio.paused
   const b=$('play')
   b.dataset.playing=String(playing)
   b.setAttribute('aria-label',busy?'Cancel loading':playing?'Pause':'Play')
@@ -2328,22 +2366,63 @@ function updatePlay(){
   b.setAttribute('aria-busy',String(busy))
   if(media)try{media.playbackState=playing?'playing':'paused'}catch{}
 }
+function resumePlayback(){
+  if(document.hidden||!playRequested||busy||session?.state==='interrupted')return
+  if(ctx.state==='suspended'||ctx.state==='interrupted')ctx.resume().then(updatePlay,updatePlay)
+}
+function checkClock(retry){
+  const time=ctx.currentTime
+  clockTimer=setTimeout(()=>{
+    if(document.hidden||!playing||ctx.currentTime!==time)return
+    // Safari can report "running" while its audio clock is still frozen after unlock.
+    if(!retry)return pauseMusic()
+    ctx.suspend().then(resumePlayback,updatePlay)
+    checkClock(false)
+  },600)
+}
+function restorePlayback(){
+  clearTimeout(clockTimer)
+  updatePlay()
+  if(document.hidden||!playRequested||busy)return
+  resumePlayback()
+  checkClock(true)
+}
 function startMusic(){
   if(busy||playing)return
   busy=true;updatePlay()
   clearTimeout(audioTimer)
+  clearTimeout(clockTimer)
   // Resume during the user gesture. Network time does not count towards the audio timeout.
   opening=initialize()
   return syncAudio()
 }
 function pauseMusic(){
-  if(!playing&&!busy)return
+  if(!playRequested&&!busy)return
   if(busy){audioRequest++;busy=false;opening=null}
-  playing=false;level(.045);updatePlay()
+  playRequested=false;level(.045);updatePlay()
   clearTimeout(audioTimer)
-  audioTimer=setTimeout(()=>{if(!playing&&!busy&&ctx?.state==='running')ctx.suspend().catch(()=>{})},295)
+  clearTimeout(clockTimer)
+  if(ctx?.state!=='running')suspendAudio()
+  else audioTimer=setTimeout(suspendAudio,295)
+}
+function suspendAudio(){
+  if(playRequested||busy)return
+  output?.audio.pause()
+  if(ctx&&ctx.state!=='closed')ctx.suspend().catch(()=>{})
 }
 const toggleMusic=()=>playing||busy?pauseMusic():startMusic()
+document.addEventListener('visibilitychange',()=>{
+  if(node&&!legacy)node.port.postMessage({meter:!document.hidden})
+  restorePlayback()
+})
+window.addEventListener('pageshow',restorePlayback)
+window.addEventListener('focus',restorePlayback)
+session?.addEventListener?.('statechange',()=>{
+  const wasInterrupted=interrupted
+  interrupted=session.state==='interrupted'
+  if(wasInterrupted&&!interrupted)restorePlayback()
+  else updatePlay()
+})
 $('play').onclick=toggleMusic
 const selectors=[
   {key:'mood',label:'Mood',values:moods},

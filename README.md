@@ -56,7 +56,7 @@ Between changes of theme, soloists pick up short fragments from the previous bar
 
 muar saves your mood, genres, influences and evolution speed in the browser’s `localStorage`. Each combination of mood and genres keeps its own tempo and mixer levels. **Reset settings** clears the saved mix for that combination only.
 
-When you return, the player restores your settings and waits for you to press **Play**. Reloading the page generates a fresh track. If the browser blocks storage, your changes still work for the current page session.
+Opening a new page or reloading restores your settings, generates a fresh track and waits for you to press **Play**. If the browser blocks storage, your changes still work for the current page session.
 
 | Key | Action |
 | --- | --- |
@@ -68,6 +68,12 @@ When you return, the player restores your settings and waits for you to press **
 | Esc | Close the open list first, then the menu. |
 
 On devices with Media Session support, the previous and next track controls switch moods.
+
+### Mobile playback
+
+Start playing before switching apps or locking the screen. Keep the tab open. Background playback depends on the browser and operating system. Closing the tab or having the phone unload it stops the music.
+
+When you return to the same tab, muar checks whether audio is running and tries to continue an interrupted performance. If the browser requires a tap to resume, the button shows **Play**. A pause from the player or system controls stays in effect until you press **Play**.
 
 ## Structure
 
@@ -97,6 +103,8 @@ The accompaniment follows the soloist's phrasing. Classical piano can fill a res
 
 `initialize` resumes Web Audio during the play gesture. Once the recordings are ready, `connectPlayer` connects the engine through an `AudioWorkletNode` or falls back to `createScriptProcessor`. New recordings reach the same player before it receives the updated settings.
 
+On browsers with the Audio Session API, the first play gesture requests the `playback` session type. On Android, a media element plays the live stereo stream where supported, with direct Web Audio output as a fallback. While the page is hidden, the worklet stops sending visual meter updates. On return, the player checks the audio clock and attempts a single restart if the clock has stalled.
+
 `createMesh` blends seven moving colors into a single full-screen gradient with Canvas 2D. Each mood has its own palette and motion pattern. During playback, `createMotion` uses the selected genres, tempo and audio levels to adjust the speed and spread of the colors. Kick, bass and percussion add a short pulse. The gradient drifts while paused and stops when the page is hidden or the system requests reduced motion.
 
 Keep the SIL Open Font License with the embedded Manrope fonts.
@@ -113,7 +121,9 @@ The following recordings are dedicated to the public domain under [CC0 1.0](http
 
 ## Verification
 
-Run `node tests/music.js` to check background loading, retries, the audio engine, melodic phrasing, stereo width, sample selection and tuning, combinations, transitions, saved settings, evolution timing and mesh response without a browser or external packages.
+Run `node tests/music.js` to check background loading, retries, simulated mobile interruptions and recovery, the audio engine, melodic phrasing, stereo width, sample selection and tuning, combinations, transitions, saved settings, evolution timing and mesh response without a browser or external packages.
+
+On an iPhone in Safari and an Android phone in Chrome, start playback, switch apps, lock the screen and return to the same tab. Check that the music continues where supported and that the button shows **Pause** while playing. Repeat after pausing from the lock screen where controls are available. The page should remain silent and show **Play**.
 
 Run `node tests/music.js --sweep` for a longer check of all 5,237,760 combinations of mood, genres and influences. It checks the notes and instrument assignments in one eight-bar phrase per selection. The regular run samples 5,120 selections for this check.
 
