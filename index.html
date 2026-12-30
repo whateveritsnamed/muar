@@ -225,7 +225,7 @@ h2{font-size:1.36rem;font-weight:700;line-height:1.3;letter-spacing:-.04em}
 <header>
   <span class="brand">muar</span>
   <div id="settings">
-    <button id="menuButton" aria-label="Open menu" title="Open menu" aria-expanded="false" aria-controls="menu"><i></i><i></i></button>
+    <button id="menuButton" aria-label="Open menu" aria-expanded="false" aria-controls="menu"><i></i><i></i></button>
     <section id="menu" class="frost layer" aria-label="Settings" hidden>
       <div id="selectors"></div>
       <div id="menuBody">
@@ -233,24 +233,24 @@ h2{font-size:1.36rem;font-weight:700;line-height:1.3;letter-spacing:-.04em}
         <section id="mixer" aria-labelledby="mixerTitle">
           <div id="mixerHead" class="item" style="--order:1">
             <h2 id="mixerTitle">Mixer</h2>
-            <button id="newTrack" aria-label="New track" title="New track (N)"><svg aria-hidden="true"><use href="#i-shuffle"/></svg><span>New track</span></button>
-            <button id="reset" class="icon" aria-label="Reset settings" title="Reset settings" disabled><svg aria-hidden="true"><use href="#i-back"/></svg></button>
+            <button id="newTrack" aria-label="New track"><svg aria-hidden="true"><use href="#i-shuffle"/></svg><span>New track</span></button>
+            <button id="reset" class="icon" aria-label="Reset settings" disabled><svg aria-hidden="true"><use href="#i-back"/></svg></button>
           </div>
           <div class="mix-row item" style="--order:2" role="group" aria-labelledby="tempoLabel">
             <span id="tempoLabel">Tempo</span>
             <div class="stepper">
-              <button id="minus" aria-label="Slower" title="Slower"><svg><use href="#i-minus"/></svg></button>
-              <output class="swap" id="tempo" aria-live="polite" title="Beats per minute"><span id="bpm"></span></output>
-              <button id="plus" aria-label="Faster" title="Faster"><svg><use href="#i-plus"/></svg></button>
+              <button id="minus" aria-label="Slower"><svg><use href="#i-minus"/></svg></button>
+              <output class="swap" id="tempo" aria-live="polite"><span id="bpm"></span></output>
+              <button id="plus" aria-label="Faster"><svg><use href="#i-plus"/></svg></button>
             </div>
           </div>
           <template id="track">
             <div class="mix-row item" role="group">
               <span></span>
               <div class="stepper">
-                <button title="Less"><svg aria-hidden="true"><use href="#i-minus"/></svg></button>
+                <button><svg aria-hidden="true"><use href="#i-minus"/></svg></button>
                 <span class="marks" role="img"><i></i><i></i><i></i><i></i><i></i></span>
-                <button title="More"><svg aria-hidden="true"><use href="#i-plus"/></svg></button>
+                <button><svg aria-hidden="true"><use href="#i-plus"/></svg></button>
               </div>
             </div>
           </template>
@@ -264,7 +264,7 @@ h2{font-size:1.36rem;font-weight:700;line-height:1.3;letter-spacing:-.04em}
     <h1 class="swap" aria-live="polite"><span id="title"></span></h1>
     <div class="swap" id="genre"><span id="genreName"></span></div>
   </div>
-  <button id="play" class="transport" aria-label="Play" title="Play (Space)">
+  <button id="play" class="transport" aria-label="Play">
     <svg viewBox="0 0 32 32" aria-hidden="true">
       <path class="triangle" d="M6.7 5.85c0-2.27 1.96-3.45 3.97-2.26l17 10.02c1.94 1.14 1.94 3.64 0 4.78l-17 10.02c-2.01 1.19-3.97.01-3.97-2.26z"/>
       <g class="pause">
@@ -1997,7 +1997,6 @@ function createMotion(){
 const motion=createMotion()
 
 const $=id=>document.getElementById(id)
-function buttonLabel(id,label){$(id).title=label;$(id).setAttribute('aria-label',label)}
 const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)')
 const smooth='cubic-bezier(.2,.8,.22,1)'
 const effects=new WeakMap()
@@ -2259,10 +2258,9 @@ async function initialize(){
 function updatePlay(){
   const b=$('play')
   b.dataset.playing=String(playing)
-  buttonLabel('play',playing?'Pause':'Play')
+  b.setAttribute('aria-label',playing?'Pause':'Play')
   b.classList.toggle('buffering',busy)
   b.setAttribute('aria-busy',String(busy))
-  b.title+=' (Space)'
   if(media)try{media.playbackState=playing?'playing':'paused'}catch{}
 }
 async function startMusic(){
@@ -2347,7 +2345,7 @@ function isOpen(id){
   return $(id).dataset.open==='true'
 }
 function menuLabel(){
-  buttonLabel('menuButton',isOpen('menu')?'Close menu':'Open menu')
+  $('menuButton').setAttribute('aria-label',isOpen('menu')?'Close menu':'Open menu')
 }
 function closeOptions(restoreFocus=false){
   if(!openSelector)return
@@ -2461,7 +2459,7 @@ for(const i of layers){
   row.querySelector('.marks').id='mark'+i
   row.querySelectorAll('button').forEach((button,j)=>{
     button.id=(j?'more':'less')+i
-    button.setAttribute('aria-label',label+' — '+button.title)
+    button.setAttribute('aria-label',label+' — '+(j?'More':'Less'))
     button.onclick=()=>setPart(i,j?1:-1)
   })
   $('mixer').append(row)
