@@ -347,6 +347,25 @@ function checkWindTakes(){
   }
   console.log('Wind attacks, slurs and sample coverage verified.')
 }
+function checkSustains(){
+  const players=new Set(['violin','horn','sax','reed','flute','cello','strings'])
+  const heard=new Set()
+  for(const [m,g,f,section] of [[0,6],[1,9],[1,[5,6,9],[1,2,9]],[0,8],[2,3],[2,5],[2,5,0,2],[2,9,0,2]]){
+    const p=new Muar(48000,bank,{...config(m,g,f),bpm:60})
+    p.score.section=section||0
+    for(let i=0;i<24*16;i++){
+      checkStep(p)
+      for(const v of p.voices){
+        if(!players.has(v.id))continue
+        const available=(v.buf.L.length-v.pos-1)/v.ratio
+        assert.ok(available>=v.release,v.id+' '+v.note+' ran out before release')
+        if(v.release>p.fs)heard.add(v.id)
+      }
+    }
+  }
+  assert.deepEqual(heard,players)
+  console.log('Sustained strings and winds have enough recorded sound at 60 BPM.')
+}
 function checkSlurs(){
   for(const fs of [44100,48000,96000])for(const id of ['sax','reed','violin','flute','cello','horn']){
     const p=new Muar(fs,bank,config(2,6))
@@ -1100,6 +1119,7 @@ checkHarmony(process.argv.includes('--sweep'))
 checkInstruments()
 checkBowStrokes()
 checkWindTakes()
+checkSustains()
 checkSlurs()
 checkBlends()
 checkDuets()
