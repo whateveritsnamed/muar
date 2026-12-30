@@ -302,6 +302,30 @@ function checkInstruments(){
   }
   console.log('Stereo instruments, mono compatibility, sample selection and tuning verified.')
 }
+function checkBowStrokes(){
+  const p=new Muar(44100,bank,config(0,6))
+  const score=p.score
+  const bow=(touch,length,joined=false)=>score.articulation('violin',3,67,touch,length,joined)
+  assert.equal(bow(.28,.64),'violinSoft')
+  assert.equal(bow(.54,.28,true),'violinSoft')
+  assert.equal(bow(.54,.64),'violin')
+  assert.equal(bow(.25,.39,true),'violin')
+  const first=bow(.42,.17),second=bow(.42,.17)
+  assert.notEqual(first,second)
+  assert.equal(bow(.42,.17),first)
+  assert.notDeepEqual(p.recording(first,67).L,p.recording(second,67).L)
+  const takes=new Set()
+  for(let i=0;i<512;i++){
+    checkStep(p)
+    for(const v of p.voices)if(v.id==='cello')takes.add(bank.celloVib.includes(v.buf)?'vibrato':'straight')
+  }
+  assert.deepEqual(takes,new Set(['vibrato','straight']))
+  for(const name of ['violin','violinSoft','violinShort','violinAltShort','strings','celloVib']){
+    const notes=bank[name]
+    for(let i=1;i<notes.length;i++)assert.ok(notes[i].root-notes[i-1].root<5.2)
+  }
+  console.log('Bowed phrases keep their pressure through slurs and alternate short strokes.')
+}
 function checkBlends(){
   assert.deepEqual(toggleSelection('genre',[5],5),[5])
   assert.deepEqual(toggleSelection('genre',[5],1),[1,5])
@@ -1031,6 +1055,7 @@ checkReharmonization()
 checkMixedLoops()
 checkHarmony(process.argv.includes('--sweep'))
 checkInstruments()
+checkBowStrokes()
 checkBlends()
 checkDuets()
 checkTrading()

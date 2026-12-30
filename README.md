@@ -69,7 +69,7 @@ On devices with Media Session support, the previous and next track controls swit
 
 ## Structure
 
-On the first press of **Play**, `unpack` decodes the samples in `BANK` and `buildInstruments` creates the synthesized voices and guitar overdrive. The grand piano has soft, accented and unpedalled recordings. The violin uses two bow pressures and short strokes. The saxophone has straight, vibrato and staccato notes. The sampler chooses the articulation from the phrase dynamics and note length, then transposes the nearest recording using its measured tuning.
+On the first press of **Play**, `unpack` decodes the samples in `BANK` and `buildInstruments` creates the synthesized voices and guitar overdrive. The grand piano has soft, accented and unpedalled recordings. The violin keeps the same bow pressure through a slur and alternates two recordings of short strokes. A long double bass note can use a take with natural vibrato. The saxophone has straight, vibrato and staccato notes. The sampler chooses the articulation from the phrase dynamics and note length, then transposes the nearest recording using its measured tuning.
 
 `Arrangement` writes eight-bar phrases and keeps a short history of motifs and chord progressions. It chooses chords that fit the scale and moves individual notes as little as possible between chords. When the bass changes instruments, the incoming player can start on an inversion near the last note and move back into its usual register. Classical and Cinematic switch between bowed and plucked bass phrases. Jazz alternates two takes of a plucked double bass and walks into the next chord by step.
 
@@ -91,7 +91,7 @@ Keep the SIL Open Font License with the embedded Manrope fonts.
 
 ## Instrument recordings
 
-The following recordings are dedicated to the public domain under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). The player includes individual notes and percussion hits, trimmed, levelled and resampled for offline playback. Pitched recordings are stored as pairs of MIDI pitch and base64-encoded audio. Most use 8-bit logarithmic amplitude encoding. Grand piano, violin, saxophone, cello and double bass use blocks of 64 signed differences with a shared scale to reduce noise in sustained notes.
+The following recordings are dedicated to the public domain under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). The player includes individual notes and percussion hits, trimmed, levelled and resampled for offline playback. Pitched recordings are stored as pairs of MIDI pitch and base64-encoded audio. The sampler supports both 8-bit logarithmic amplitude encoding and blocks of 64 signed differences with a shared scale. The latter reduces noise in sustained notes.
 
 - [Versilian Studios Chamber Orchestra 2 Community Edition](https://github.com/sgossner/VSCO-2-CE/tree/52ceb8232052f43e60090dbdccc6eff7d0252ac2) provides upright piano, harp, solo violin, string sections, bowed and plucked double bass, clarinet, flute, horn and percussion.
 - [Versilian Community Sample Library](https://github.com/sgossner/VCSL/tree/7f9e4b50cf48d03092cbcb8091c77bc67cd81409) provides Steinway B grand piano, tenor saxophone, folk harp, strumstick, đàn tranh, balafon, cajón, darbuka, bongo, bass drum, snare, cymbal, hi-hat and shaker recordings.
