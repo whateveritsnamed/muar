@@ -2,7 +2,7 @@
 
 muar generates instrumental music in your browser. Choose a [mood](#moods), combine genres and influences, then press **Play**. The beat and melody gradually change as you listen. Choose **New track** in the mixer to hear another piece with the same settings.
 
-Keep [index.html](index.html) and the [samples](samples/) folder together, both locally and when publishing the site. Open `index.html` in a browser to play offline without a build step or a local server. The interface uses English and a dark theme on every device.
+Keep [index.html](index.html), [samples](samples/) and [artwork](artwork/) together, both locally and when publishing the site. Open `index.html` in a browser to play offline without a build step or a local server. The interface uses English and a dark theme on every device.
 
 The controls appear as the gradient deepens into the colors of your chosen mood. With reduced motion enabled, the gradient stays still. The player loads recordings for your selection in the background. If you press **Play** early, the button shows a loading ring until the instruments are ready. Press it again to cancel the start.
 
@@ -67,9 +67,11 @@ Opening a new page or reloading restores your settings, generates a fresh track 
 | F | Enter or leave full screen where supported when the menu is closed. |
 | Esc | Close the open list first, then the menu. |
 
-On devices with Media Session support, the previous and next track controls switch moods.
+On devices with Media Session support, muar registers only **Play** and **Pause**. Switch moods in the player menu or with the arrow keys. The operating system decides which controls appear on the lock screen.
 
 ### Mobile playback
+
+Each mood has a square 1024 × 1024 JPEG cover rendered from the player's gradient. The lock screen receives the current mood's artwork without any text or logo on the image.
 
 Start playing before switching apps or locking the screen. Keep the tab open. Background playback depends on the browser and operating system. Closing the tab or having the phone unload it stops the music.
 
@@ -123,7 +125,7 @@ The following recordings are dedicated to the public domain under [CC0 1.0](http
 
 Run `node tests/music.js` to check background loading, retries, simulated mobile interruptions and recovery, the audio engine, melodic phrasing, stereo width, sample selection and tuning, combinations, transitions, saved settings, evolution timing and mesh response without a browser or external packages.
 
-On an iPhone in Safari and an Android phone in Chrome, start playback, switch apps, lock the screen and return to the same tab. Check that the music continues where supported and that the button shows **Pause** while playing. Repeat after pausing from the lock screen where controls are available. The page should remain silent and show **Play**.
+On an iPhone in Safari and an Android phone in Chrome, start playback, switch apps, lock the screen and return to the same tab. Check that the music continues where supported and that the button shows **Pause** while playing. Switch from **Focus** to **Night** and check that the lock screen cover changes from amber to violet. Repeat after pausing from the lock screen where controls are available. The page should remain silent and show **Play**.
 
 Run `node tests/music.js --sweep` for a longer check of all 5,237,760 combinations of mood, genres and influences. It checks the notes and instrument assignments in one eight-bar phrase per selection. The regular run samples 5,120 selections for this check.
 

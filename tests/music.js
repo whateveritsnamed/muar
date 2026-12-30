@@ -1250,6 +1250,33 @@ async function checkLoading(){
   app.pauseMusic()
   console.log('Background loading, shared requests, late arrivals, cancellation and retry verified.')
 }
+function checkArtwork(){
+  const source=script.slice(script.indexOf('function refresh(){'),script.indexOf('function isOpen('))
+  const refresh=vm.compileFunction(source+';refresh()',
+    ['state','selectors','selectedIds','swap','showMixer','media','window','MediaMetadata'])
+  const selectors=['genre','influence'].map(key=>({key,values:key==='genre'?genres:influences,button:{setAttribute(){}}}))
+  class MediaMetadata{constructor(fields){Object.assign(this,fields)}}
+  const media={},noop=()=>{}
+  function show(state){
+    refresh(state,selectors,key=>state[key],noop,noop,media,{MediaMetadata},MediaMetadata)
+    return media.metadata
+  }
+  for(const [index,mood] of moods.entries()){
+    const data=show(config(index,[5,6],[4,5]))
+    assert.equal(data.title,mood.name)
+    assert.equal(data.artist,'muar')
+    assert.equal(data.album,'Jazz + Classical · French + Japanese')
+    const src='artwork/'+mood.name.toLowerCase()+'.jpg'
+    assert.deepEqual(data.artwork,[{src,sizes:'1024x1024',type:'image/jpeg'}])
+    const image=fs.readFileSync(path.join(__dirname,'..',src))
+    assert.equal(image.readUInt16BE(0),0xffd8)
+    assert.equal(image.readUInt16BE(image.length-2),0xffd9)
+    const neutral=show(config(index,6))
+    assert.equal(neutral.album,'Classical')
+    assert.deepEqual(neutral.artwork,data.artwork)
+  }
+  console.log('Lock screen artwork and media labels verified for all five moods.')
+}
 function mobilePlayer(android=false){
   const events={},actions={},timers=new Map(),outputs=new Set()
   const listen=(name,fn)=>{events[name]=fn}
@@ -1290,10 +1317,11 @@ function mobilePlayer(android=false){
   const controls=script.slice(script.indexOf('let playing='),script.indexOf("$('play').onclick="))
   const handlers=script.slice(script.indexOf('if(media){'),script.indexOf('function refresh(){'))
   const create=vm.compileFunction(controls+handlers+';updatePlay();return toggleMusic',
-    ['document','window','navigator','$','state','Muar','createSampleLoader','notify','previous','next','setTimeout','clearTimeout','SampleError'])
+    ['document','window','navigator','$','state','Muar','createSampleLoader','notify','setTimeout','clearTimeout','SampleError'])
   const schedule=(fn,ms)=>{timers.set(ms,fn);return ms}
   const window={AudioContext,Audio,addEventListener:listen}
-  const toggle=create(document,window,navigator,()=>button,config(0,6),Muar,()=>async()=>{},assert.fail,null,null,schedule,id=>timers.delete(id),Error)
+  const toggle=create(document,window,navigator,()=>button,config(0,6),Muar,()=>async()=>{},assert.fail,schedule,id=>timers.delete(id),Error)
+  assert.deepEqual(Object.keys(actions).sort(),['pause','play'])
   function expect(active){
     assert.equal(button.dataset.playing,String(active))
     assert.equal(button['aria-label'],active?'Pause':'Play')
@@ -1364,7 +1392,7 @@ async function checkMobilePlayback(){
   ctx.blocked=false
   await ios.toggle()
   ios.expect(true)
-  ios.actions.stop()
+  ios.actions.pause()
   ios.tick(295)
   ios.events.pageshow()
   ios.expect(false)
@@ -1477,6 +1505,7 @@ checkRoom()
 checkTails()
 checkSettings()
 checkMeshIntro()
+checkArtwork()
 checkWorklet()
 const loadingTimeout=setTimeout(()=>assert.fail('Sample loader did not finish'),10000)
 checkLoading().then(checkMobilePlayback).catch(error=>{console.error(error);process.exitCode=1}).finally(()=>clearTimeout(loadingTimeout))
