@@ -600,6 +600,7 @@ class Arrangement {
     this.assignParts(0)
   }
   edit(s){
+    this.loopBass=null
     this.styles=s.genre.map(i=>genres[i])
     const active=this.colors
     this.colors=s.influence.map(i=>influences[i])
@@ -920,6 +921,7 @@ class Arrangement {
     p.hit(id,kind,midi+detune,body?gain*.26:gain,length,tail,body? .014:attack,pan,cutoff,send,echo,body?lag+.006:lag,slide,offset,body?id:take,{slur:join&&!finger,carry,motion})
   }
   planGroove(bar){
+    if(this.player.s.evolution)this.loopBass=null
     const pattern=this.low.low
     this.bassSteps=pattern
     this.cue=null
@@ -1114,7 +1116,7 @@ class Arrangement {
       hit(dance?'sh':'shaker',4,1,.061,.16,.042,.0007,.33,6300,.18,.04,lag)
     }
   }
-  bassPitch(degree,choices,moving,direction=0){
+  bassPitch(degree,choices,moving,direction,remaining){
     const bottom=this.low.bass==='cello'?36:this.low.bass==='upright'?30:28
     const center=bottom+7,previous=this.lastBass??center
     // At a handoff, leave room for the nearest inversion before returning to the new register.
@@ -1129,15 +1131,15 @@ class Arrangement {
         const distance=Math.abs(n-previous)
         const repeat=moving&&this.lastBass===n
         const contrary=direction&&Math.sign(n-previous)!==direction
-        const cost=distance+Math.abs(n-center)*.47+i*(moving?1.6:8)+(contrary?5:0)+(repeat?11:0)+(distance>7?70:0)
+        // Reserve a fifth for the return and a scale step for each intervening note.
+        const reach=this.loopBass==null?0:Math.max(0,Math.abs(n-this.loopBass)-7-2*remaining)
+        const cost=distance+Math.abs(n-center)*.47+i*(moving?1.6:8)+(contrary?5:0)+(repeat?11:0)+(distance>7?500:0)+reach*28
         if(cost<best){
           best=cost
           note=n
         }
       }
     }
-    this.bassRun=this.lastBass===note?this.bassRun+1:1
-    this.lastBass=note
     return note
   }
   bassDirection(i,answering){
@@ -1158,7 +1160,6 @@ class Arrangement {
     const index=pattern.indexOf(i)
     if(index<0)return
     const jazz=name==='Jazz',slow=g.bass==='cello'
-    if(!index&&!bar&&!this.player.s.evolution)this.lastBass=null
     const turn=(this.figure+this.part+bar)%3
     const last=index===pattern.length-1
     const answer=this.exchange?.bass?this.exchange:null
@@ -1173,7 +1174,13 @@ class Arrangement {
     else if(direction||index&&i>=6&&(i===8&&turn===1||last&&turn===2||i===10&&turn===0))choices=[degree+4,degree+2]
     const moving=choices.length>0
     const previous=this.lastBass
-    const midi=this.bassPitch(degree,choices,moving,direction)
+    const opening=!index&&!bar&&!this.player.s.evolution
+    const repeat=opening&&this.loopBass!=null&&Math.abs(previous-this.loopBass)<=7
+    const remaining=(8-bar)*pattern.length-index-1
+    const midi=repeat?this.loopBass:this.bassPitch(degree,choices,moving,direction,remaining)
+    if(opening)this.loopBass=midi
+    this.bassRun=previous===midi?this.bassRun+1:1
+    this.lastBass=midi
     const end=pattern[index+1]??16+pattern[0]
     const steps=end-i+this.swing(end)-this.swing(i)
     const pluck=slow&&name!=='Ambient'&&(this.bridge||bar===4||bar===5||name==='Cinematic'&&this.player.bpm>112)

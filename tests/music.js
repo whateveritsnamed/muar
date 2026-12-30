@@ -1203,6 +1203,35 @@ function checkBass(){
   }
   console.log('Bass lines vary their articulation, move within a fifth and walk into the next chord.')
 }
+function checkBassReturns(){
+  const seeds=[12,25,2,7,3,1,1,1,13,4]
+  for(let g=0;g<genres.length;g++){
+    const p=new Muar(44100,bank,{...config(2,g,0,0),seed:seeds[g]})
+    const written=[]
+    let previous
+    for(let i=0;i<128*4;i++){
+      checkStep(p)
+      const bass=p.voices.find(v=>v.kind===1)
+      if(!bass)continue
+      if(previous!=null)assert.ok(Math.abs(previous-bass.note)<=7,genres[g].name+' jumped across a loop')
+      if(i<128)written[i]=bass.note
+      else assert.equal(bass.note,written[i%128])
+      previous=bass.note
+    }
+  }
+  const live=new Muar(44100,bank,{...config(0,[0,1],[10,2],0),seed:70774,bpm:148})
+  let previous
+  for(let i=0;i<128*5;i++){
+    if(i===240)live.update({...live.s,genre:[0,8,2],influence:[3,7]})
+    checkStep(live)
+    const bass=live.voices.find(v=>v.kind===1)
+    if(!bass)continue
+    if(previous!=null)assert.ok(Math.abs(previous-bass.note)<=7)
+    assert.ok(live.score.scale.includes((bass.note-live.score.root+12)%12))
+    previous=bass.note
+  }
+  console.log('Bass approaches the first note of the loop within a fifth, including after live edits.')
+}
 function checkBassMotion(){
   const state=config(2,7,0,1)
   const p=new Muar(44100,bank,state),steady=new Muar(44100,bank,state)
@@ -1626,6 +1655,7 @@ checkAccompaniment()
 checkBackingTakes()
 checkPlucks()
 checkBass()
+checkBassReturns()
 checkBassMotion()
 checkEvolution()
 checkUpdates()
