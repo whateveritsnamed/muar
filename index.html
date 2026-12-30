@@ -2455,7 +2455,7 @@ function selectSetting(key,index){
 const previous=()=>selectSetting('mood',(state.mood+moods.length-1)%moods.length)
 const next=()=>selectSetting('mood',(state.mood+1)%moods.length)
 if(media){
-  Object.entries({play:startMusic,pause:pauseMusic,nexttrack:next,previoustrack:previous,stop:pauseMusic}).forEach(([name,fn])=>{
+  Object.entries({play:startMusic,pause:pauseMusic}).forEach(([name,fn])=>{
     try{media.setActionHandler(name,fn)}catch{}
   })
 }
@@ -2474,7 +2474,10 @@ function refresh(){
     }
   }
   swap('genreName',subtitle.join(' · '),5)
-  if(media&&window.MediaMetadata)try{media.metadata=new MediaMetadata({title:state.name,artist:'muar',album:album.join(' · ')})}catch{}
+  if(media&&window.MediaMetadata)try{
+    const artwork=[{src:'artwork/'+state.name.toLowerCase()+'.jpg',sizes:'1024x1024',type:'image/jpeg'}]
+    media.metadata=new MediaMetadata({title:state.name,artist:'muar',album:album.join(' · '),artwork})
+  }catch{}
   showMixer()
 }
 function isOpen(id){
