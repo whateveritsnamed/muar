@@ -347,6 +347,28 @@ function checkWindTakes(){
   }
   console.log('Wind attacks, slurs and sample coverage verified.')
 }
+function checkSlurs(){
+  for(const fs of [44100,48000,96000])for(const id of ['sax','reed','violin','flute','cello','horn']){
+    const p=new Muar(fs,bank,config(2,6))
+    const kind=id==='cello'?1:3,note=kind===1?41:64
+    const attack=.04,delay=.023
+    p.hit(id,kind,note,.32,.5,.1)
+    p.hit(id,2,note,.12,.5,.1)
+    const [old,other]=p.voices
+    old.age=other.age=.51*fs
+    const progress=(old.age-old.release)/old.tail
+    p.hit(id,kind,note+2,.28,.7,.12,attack,0,5000,0,0,delay,0,.26,id,true)
+    const next=p.voices.at(-1)
+    assert.ok(next.joined)
+    assert.equal(old.release,old.age-next.age)
+    assert.equal(old.tail,next.attack)
+    assert.equal(old.link,1-progress*progress*(3-2*progress))
+    assert.equal(other.link,0)
+    p.hit(id,kind,note,.23,.7,.12,attack,0,5000,0,0,delay,0,.21,id,true)
+    assert.ok(!p.voices.at(-1).joined,'A scheduled note was linked twice')
+  }
+  console.log('Slurs crossfade on the scheduled onset and leave the other parts alone.')
+}
 function checkBlends(){
   assert.deepEqual(toggleSelection('genre',[5],5),[5])
   assert.deepEqual(toggleSelection('genre',[5],1),[1,5])
@@ -1078,6 +1100,7 @@ checkHarmony(process.argv.includes('--sweep'))
 checkInstruments()
 checkBowStrokes()
 checkWindTakes()
+checkSlurs()
 checkBlends()
 checkDuets()
 checkTrading()

@@ -811,11 +811,12 @@ class Arrangement {
     lag+=kind===1?this.random()*.004:kind===2?this.random()*.01:.005+this.random()*.012
     // Inside a bow or a breath, crossfade into the sustained part of the next recording.
     const finger=slur&&(id==='electric'||id==='nylon')
-    const offset=finger? .071:slur?(id==='cello'? .38:.157)+this.random()*.092:take==='violinSoft'&&length<.5? .09:0
-    const attack=finger? .017:offset?id==='cello'? .097:.038:.004
+    const bodyStart=take==='violinSoft'? .415:id==='cello'? .46:.173
+    const offset=finger? .071:slur?bodyStart+this.random()*.263:0
+    const attack=finger? .017:slur?id==='cello'? .089:id==='violin'? .054:.037:.004
     // Let the recorded player carry the attack. The quieter resonances follow a few ms later.
-    if(body)p.hit(body,kind,midi+detune,gain*.91,length,tail,attack,pan,cutoff,send,echo,lag,slide,offset,take)
-    p.hit(id,kind,midi+detune,body?gain*.26:gain,length,tail,body? .014:attack,pan,cutoff,send,echo,body?lag+.006:lag,slide,offset,body?id:take)
+    if(body)p.hit(body,kind,midi+detune,gain*.91,length,tail,attack,pan,cutoff,send,echo,lag,slide,offset,take,slur)
+    p.hit(id,kind,midi+detune,body?gain*.26:gain,length,tail,body? .014:attack,pan,cutoff,send,echo,body?lag+.006:lag,slide,offset,body?id:take,slur&&!finger)
   }
   planGroove(bar){
     const pattern=this.low.low
@@ -1526,8 +1527,23 @@ class Muar {
     // Transpose from the nearest recorded note to preserve the instrument's attack.
     return Array.isArray(sound)?sound.reduce((a,b)=>Math.abs(a.root-pitch)<=Math.abs(b.root-pitch)?a:b):sound
   }
+  join(id,kind,delay,attack){
+    for(const v of this.voices){
+      if(v.kind!==kind||v.id!==id||v.fading||v.age<0||v.link)continue
+      const onset=v.age+delay
+      if(v.release+v.tail<=onset||v.release>onset+.09*this.fs)continue
+      const progress=Math.max(0,(v.age-v.release)/v.tail)
+      if(progress>=.55||v.pos+(delay+attack)*v.ratio>=v.buf.L.length-1)continue
+      // Preserve the level already reached, then crossfade both notes on the same sample clock.
+      v.link=1-progress*progress*(3-2*progress)
+      v.release=onset
+      v.tail=attack
+      return true
+    }
+    return false
+  }
   // kind: drums, bass, harmony, lead, percussion, surf
-  hit(id,kind,pitch,level,hold=1.6,release=.02,attack=.001,pan=0,freq=20000,send=0,echo=0,lag=0,slide=0,offset=0,take=id) {
+  hit(id,kind,pitch,level,hold=1.6,release=.02,attack=.001,pan=0,freq=20000,send=0,echo=0,lag=0,slide=0,offset=0,take=id,slur=false) {
     const b=this.recording(take,pitch),f=this.fs
     const ratio=b.rate/f*Math.pow(2,(pitch-(b.root||0))/12)
     const note=Math.round(pitch),delay=Math.floor(lag*f)
@@ -1541,14 +1557,19 @@ class Muar {
         v.tail=Math.min(v.tail,.064*f)
       }
     }
+    if(slur){
+      const available=(b.L.length-1-(hold+.12)*f*ratio)/b.rate
+      offset=Math.min(offset,Math.max(.1,available))
+    }
+    const joined=slur&&this.join(id,kind,delay,attack*f)
     this.voices.push({
       band:kind===0&&!['soft','hard','kick','liveKick'].includes(id)?4:kind,
       duck:kind===1? .93:kind===2? .62:kind===3? .34:0,
       fading:0,fadeRate:0,id,buf:b,kind,note,pos:offset*b.rate,age:-delay,ratio,
       l:level*Math.sqrt(1-pan),r:level*Math.sqrt(1+pan),
-      attack:Math.max(1,attack*f),release:hold*f,tail:release*f,slide,
+      attack:Math.max(1,attack*f),release:hold*f,tail:release*f,slide,joined,link:0,
       vibrato:kind===3&&hold>.4&&id==='electric'?(4.65+.08*(note%6))*this.P:0,
-      swell:hold>.34&&['violin','sax','reed','flute','cello','strings','horn','accordion'].includes(id),
+      swell:hold>.34&&['violin','sax','reed','flute','cello','strings','horn','accordion'].includes(id)?hold*f:0,
       k:1-Math.exp(-this.P*freq),lowL:0,lowR:0,outL:0,outR:0,send,echo
     })
   }
@@ -1599,13 +1620,16 @@ class Muar {
           arr[v]=arr[arr.length-1];arr.pop();continue
         }
         let env=a<p.attack?a/p.attack:1
+        if(p.joined&&a<p.attack)env*=Math.sqrt(3-2*env)
         if(p.swell){
-          const progress=Math.min(1,a/p.release)
+          const progress=Math.min(1,a/p.swell)
           env*=.85+progress*(.92-1.02*progress)
         }
+        if(p.link)env*=p.link
         if(a>p.release){
           const remaining=1-(a-p.release)/p.tail
-          env*=remaining*remaining*(3-2*remaining)
+          const fade=remaining*remaining*(3-2*remaining)
+          env*=p.link?Math.sqrt(fade):fade
         }
         if(p.fading){
           env*=p.fading*p.fading*(3-2*p.fading)
