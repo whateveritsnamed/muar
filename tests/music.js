@@ -1062,6 +1062,21 @@ function checkAccompaniment(){
     if(chord[0].release>rock.fs*rock.score.q*6)ringing++
   }
   assert.ok(muted&&ringing&&slurs&&sustained)
+  const strum=(focus,drive)=>{
+    const player=new Muar(44100,bank,config(2,7))
+    checkStep(player)
+    player.voices.length=0
+    const score=player.score
+    score.rhythm.focus=focus
+    score.rhythm.drive=drive
+    score.guitar(0,0,0)
+    return player.voices
+  }
+  const clear=strum(6,0),together=strum(0,0),firm=strum(6,.8),relaxed=strum(6,-.8)
+  assert.deepEqual(together.map(v=>v.note),clear.map(v=>v.note))
+  assert.ok(together.every((v,i)=>v.l<clear[i].l))
+  assert.ok(firm.at(-1).age>relaxed.at(-1).age)
+  assert.ok(firm[0].release<relaxed[0].release)
   console.log('Piano responses, repeated keys and guitar strokes verified.')
 }
 function checkPlucks(){
@@ -1148,6 +1163,28 @@ function checkBass(){
     previous=bass.note
   }
   console.log('Bass lines vary their articulation, move within a fifth and walk into the next chord.')
+}
+function checkBassMotion(){
+  const state=config(2,7,0,1)
+  const p=new Muar(44100,bank,state),steady=new Muar(44100,bank,state)
+  steady.score.bassDirection=()=>0
+  let runs=0,unvaried=0
+  for(let i=0;i<128*32;i++){
+    checkStep(p)
+    checkStep(steady)
+    assert.deepEqual(p.score.lastNote,steady.score.lastNote)
+    const bass=p.voices.find(v=>v.kind===1)
+    if(!bass)continue
+    if(p.score.bassRun===6)runs++
+    if(steady.score.bassRun===6)unvaried++
+  }
+  assert.ok(unvaried>0&&runs<unvaried*.75,'Long repeated bass notes did not open into the chord')
+  const s=p.score
+  s.played=[{i:2,n:3},{i:5,n:4}]
+  assert.equal(s.bassDirection(14,true),-1)
+  s.played[1].n=2
+  assert.equal(s.bassDirection(14,true),1)
+  console.log('Bass motion reacts to solo direction and breaks up long runs of repeated notes.')
 }
 function checkEvolution(){
   for(let g=0;g<genres.length;g++)for(let speed=0;speed<evolution.length;speed++){
@@ -1549,6 +1586,7 @@ checkRhythmAnswers()
 checkAccompaniment()
 checkPlucks()
 checkBass()
+checkBassMotion()
 checkEvolution()
 checkUpdates()
 checkLiveEdits()

@@ -107,7 +107,7 @@ When the tempo changes, held bows and breaths adjust their remaining duration wi
 
 On plucked strings and piano, a firmer touch brings out the attack and damps the ringing sooner. When a guitar phrase returns, the player can pick a note that was previously played with a hammer-on or pull-off. On a held electric guitar note, the onset, width and speed of vibrato follow the same gesture.
 
-The accompaniment follows the soloist's phrasing. Classical piano can fill a rest with a different arpeggio on each return. Jazz piano leaves more space in its voicings when the lead comes in. Rock guitar alternates full downstrokes with lighter upstrokes and lets a chord ring at the end of a phrase.
+The accompaniment follows the soloist's phrasing. Classical piano can fill a rest with a different arpeggio on each return. Jazz piano leaves more space in its voicings when the lead comes in. Rock guitar alternates full downstrokes with lighter upstrokes and lets a chord ring at the end of a phrase. Chords soften on a solo accent or a reply and spread out as the band relaxes. As the theme develops, the bass can break a long run of repeated notes by moving to another chord tone in a gap.
 
 `Muar` sequences the notes on the audio clock and mixes six parts in stereo. Cubic interpolation resamples each recording. Short reflections arrive from both sides of the room before the longer reverberation builds up. Low frequencies stay near the center. A linked compressor and peak limiter apply the same gain to both channels to preserve the stereo image. When a scale changes, notes shared by both scales can keep ringing. Starting a new piece fades the previous notes and echoes while the room sound decays naturally.
 
