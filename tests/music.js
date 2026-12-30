@@ -24,6 +24,17 @@ function checkStep(p){
     assert.ok(Number.isFinite(v.l+v.r+v.release+v.age+v.k))
   }
 }
+// Keep the previous notes alive so slurs can find their actual predecessors.
+function* performedSteps(p,count){
+  const left=new Float32Array(p.fs),right=left.slice()
+  for(let i=0;i<count;i++){
+    const prior=p.voices.length
+    p.step()
+    yield p.voices.slice(prior)
+    const frames=Math.ceil(p.phase)
+    p.render(left.subarray(0,frames),right.subarray(0,frames))
+  }
+}
 function checkCombinations(){
   const grooves=new Set()
   for(let m=0;m<moods.length;m++)for(let g=0;g<genres.length;g++)for(let f=0;f<influences.length;f++){
@@ -355,9 +366,8 @@ function checkSustains(){
   for(const [m,g,f,section] of [[0,6],[1,9],[1,[5,6,9],[1,2,9]],[0,8],[2,3],[2,5],[2,5,0,2],[2,9,0,2],[1,6,4]]){
     const p=new Muar(48000,bank,{...config(m,g,f),bpm:60})
     p.score.section=section||0
-    for(let i=0;i<24*16;i++){
-      checkStep(p)
-      for(const v of p.voices){
+    for(const notes of performedSteps(p,8*16)){
+      for(const v of notes){
         if(!players.has(v.id))continue
         const available=(v.buf.L.length-v.pos-1)/v.ratio
         assert.ok(available>=v.release,v.id+' '+v.note+' ran out before release')
@@ -389,6 +399,31 @@ function checkPressure(){
   }
   console.log('Bows and winds maintain their tone inside a phrase and ease off at the end.')
 }
+function checkTempoGestures(){
+  const rate=48000
+  for(const [from,to] of [[70,160],[160,70]]){
+    const state={...config(0,6),bpm:from}
+    const p=new Muar(rate,bank,state)
+    const left=new Float32Array(rate*.3)
+    p.phase=left.length
+    p.hit('violin',3,65,.4,1.2,.1)
+    p.hit('flute',3,69,.3,.2,.3)
+    const [bow,wind]=p.voices
+    const original=bow.ratio
+    p.render(left,left.slice())
+    const elapsed=bow.pressure.progress
+    const beats=(bow.release-bow.age)*p.bpm/rate/60
+    p.update({...state,bpm:to})
+    p.step()
+    assert.equal(bow.ratio,original)
+    assert.equal(bow.pressure.progress,elapsed)
+    const frames=bow.release-bow.age
+    assert.ok(Math.abs(beats-frames*p.bpm/rate/60)<1e-8)
+    assert.ok(Math.abs(1-elapsed-frames*bow.pressure.rate)<1e-8)
+    assert.equal(wind.release,.2*rate,'Tempo change revived a fading wind note')
+  }
+  console.log('Tempo changes preserve pitch, pressure and beats left in a held note.')
+}
 function checkSlurs(){
   for(const fs of [44100,48000,96000])for(const id of ['sax','reed','violin','flute','cello','horn']){
     const p=new Muar(fs,bank,config(2,6))
@@ -408,6 +443,7 @@ function checkSlurs(){
     assert.equal(other.link,0)
     p.hit(id,kind,note,.23,.7,.12,attack,0,5000,0,0,delay,0,.21,id,{slur:true})
     assert.ok(!p.voices.at(-1).joined,'A scheduled note was linked twice')
+    assert.equal(p.voices.at(-1).pos,0,'A fresh stroke lost its attack')
   }
   console.log('Slurs crossfade on the scheduled onset and leave the other parts alone.')
 }
@@ -470,15 +506,15 @@ function checkDuets(){
   for(const g of [3,5,6]){
     const p=new Muar(48000,bank,config(0,g))
     let smooth=0,attacks=0
-    for(let i=0;i<256;i++){
-      checkStep(p)
-      const solo=p.voices.find(v=>v.kind===3)
+    for(const notes of performedSteps(p,128)){
+      const solo=notes.find(v=>v.kind===3)
       if(!solo)continue
       if(!solo.pos){
         attacks++
         continue
       }
       assert.ok(solo.pos<solo.buf.L.length)
+      assert.ok(solo.joined)
       assert.ok(solo.attack>p.fs*.02)
       assert.ok(Math.abs(solo.slide)<.01)
       smooth++
@@ -735,7 +771,7 @@ function checkBass(){
         const bass=p.voices.find(v=>v.kind===1)
         if(!bass)continue
         if(bass.id==='upright')articulations.add(bank.uprightAlt.includes(bass.buf)?'alternate':'first')
-        if(bass.id==='cello')articulations.add(bass.pos?'legato':'bow')
+        if(bass.id==='cello')articulations.add('bow')
         if(bass.id==='celloPizz')articulations.add('pluck')
         const n=bass.note
         assert.ok(p.score.scale.includes((n-p.score.root+12)%12))
@@ -749,6 +785,10 @@ function checkBass(){
       }
     }
     if(genres[g].name==='Jazz')assert.ok(walking>steps*.5)
+  }
+  const bowed=new Muar(44100,bank,config(2,6))
+  for(const notes of performedSteps(bowed,64)){
+    if(notes.some(v=>v.kind===1&&v.id==='cello'&&v.joined&&v.pos))articulations.add('legato')
   }
   assert.deepEqual(articulations,new Set(['first','alternate','bow','legato','pluck']))
   const live=new Muar(44100,bank,config(2,[1,5],1))
@@ -1144,6 +1184,7 @@ checkBowStrokes()
 checkWindTakes()
 checkSustains()
 checkPressure()
+checkTempoGestures()
 checkSlurs()
 checkBlends()
 checkDuets()

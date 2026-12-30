@@ -83,6 +83,8 @@ When the solo changes hands, the next player eases into the phrase. After a scal
 
 Strings and winds can join nearby notes in a single bow or breath. The length of the run and the time to the following note help place bow changes and breaths. Inside a slur, the player keeps the pressure up, starts the next recording inside the sustained sound and times an equal-power crossfade to its actual entrance, including swing. As the phrase ends, volume and brightness ease off together. A wind note can also settle a few cents in pitch.
 
+When the tempo changes, held bows and breaths adjust their remaining duration within the available recording. They keep their pitch and continue from the current pressure. After a rest or a change from plucked to bowed bass, the player uses a fresh attack.
+
 The accompaniment follows the soloist's phrasing. Classical piano can fill a rest with a different arpeggio on each return. Jazz piano leaves more space in its voicings when the lead comes in. Rock guitar alternates full downstrokes with lighter upstrokes and lets a chord ring at the end of a phrase. Electric guitar solos connect nearby notes with hammer-ons or pull-offs and introduce vibrato partway into a held note.
 
 `Muar` sequences the notes on the audio clock and mixes six parts in stereo. Cubic interpolation resamples each recording. Short reflections arrive from both sides of the room before the longer reverberation builds up. Low frequencies stay near the center. A linked compressor and peak limiter apply the same gain to both channels to preserve the stereo image. When a scale changes, notes shared by both scales can keep ringing. Starting a new piece fades the previous notes and echoes while the room sound decays naturally.

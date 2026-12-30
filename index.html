@@ -1564,14 +1564,14 @@ class Muar {
   }
   contour(id,note,hold,slur,carry){
     const shape=Muar.pressure[id]
-    if(!shape||hold<.25)return null
+    if(!shape||hold<.25&&!carry)return null
     // Keep pressure through the middle of a bow or breath. Only the last note relaxes.
     const start=slur? .98:shape.start
     const end=carry? .98:shape.end
     const lift=.99+.046*Math.sin(this.tick*1.7+note*.69)
     const curve=4*(lift-(start+end)*.5)
     const fall=carry||!shape.fall?0:1-2**(-shape.fall*Math.min(1,hold/.65)/1200)
-    return {duration:hold*this.fs,start,slope:end-start+curve,curve,fall}
+    return {progress:0,rate:1/(hold*this.fs),start,slope:end-start+curve,curve,fall}
   }
   // kind: drums, bass, harmony, lead, percussion, surf
   hit(id,kind,pitch,level,hold=1.6,release=.02,attack=.001,pan=0,freq=20000,send=0,echo=0,lag=0,slide=0,offset=0,take=id,{slur=false,carry=false}={}) {
@@ -1588,11 +1588,15 @@ class Muar {
         v.tail=Math.min(v.tail,.064*f)
       }
     }
-    if(slur){
+    const joined=slur&&this.join(id,kind,delay,attack*f)
+    if(joined){
       const available=(b.L.length-1-(hold+.12)*f*ratio)/b.rate
       offset=Math.min(offset,Math.max(.1,available))
+    }else if(slur){
+      // After a rest or a plucked bass note there is no sustained sound to join.
+      offset=slide=0
+      attack=.004
     }
-    const joined=slur&&this.join(id,kind,delay,attack*f)
     this.voices.push({
       band:kind===0&&!['soft','hard','kick','liveKick'].includes(id)?4:kind,
       duck:kind===1? .93:kind===2? .62:kind===3? .34:0,
@@ -1600,15 +1604,29 @@ class Muar {
       l:level*Math.sqrt(1-pan),r:level*Math.sqrt(1+pan),
       attack:Math.max(1,attack*f),release:hold*f,tail:release*f,slide,joined,link:0,
       vibrato:kind===3&&hold>.4&&id==='electric'?(4.65+.08*(note%6))*this.P:0,
-      pressure:this.contour(id,note,hold,slur,carry),
+      pressure:this.contour(id,note,hold,joined,carry),
       k:1-Math.exp(-this.P*freq),lowL:0,lowR:0,outL:0,outR:0,send,echo
     })
+  }
+  followTempo(factor){
+    for(const v of this.voices){
+      if(!v.pressure||v.link||v.fading||v.age>=v.release)continue
+      const age=Math.max(0,v.age)
+      const remaining=(v.buf.L.length-v.pos-1)/v.ratio
+      const span=Math.min((v.release-age)*factor,remaining-Math.min(this.fs*.08,v.tail))
+      if(span<=0)continue
+      // Change the time left in this gesture without jumping back to its attack.
+      v.pressure.rate=(1-v.pressure.progress)/span
+      v.release=age+span
+    }
   }
   step() {
     if(this.pending&&this.tick%4===0)this.enterMix()
     if(this.score.rearrange&&this.tick%16===0)this.setMix(this.s)
+    const previous=this.bpm
     this.bpm+=(this.s.bpm-this.bpm)*this.tempoRate
     if(Math.abs(this.bpm-this.s.bpm)<.04)this.bpm=this.s.bpm
+    if(previous!==this.bpm)this.followTempo(previous/this.bpm)
     this.phase+=this.score.step()*this.fs
   }
   interpolate(samples,i,x){
@@ -1655,7 +1673,8 @@ class Muar {
         const shape=p.pressure
         let tone=p.k,drift=0
         if(shape){
-          const x=Math.min(1,a/shape.duration)
+          const x=shape.progress
+          shape.progress=Math.min(1,x+shape.rate)
           const pressure=shape.start+x*(shape.slope-shape.curve*x)
           env*=pressure
           tone*=Math.min(1,.38+.62*pressure)
