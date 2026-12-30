@@ -307,6 +307,40 @@ function checkDuets(){
   }
   console.log('The lead carries each phrase and the answering instrument stays in harmony.')
 }
+function checkSoloRotation(){
+  for(let size=1;size<influences.length;size++){
+    const colors=Array.from({length:size},(_,i)=>i+1)
+    const p=new Muar(44100,bank,config(2,[4,5,6,9],colors,1))
+    const soloists=new Set()
+    for(let phrase=0;phrase<size;phrase++){
+      let guest,heard=false
+      for(let i=0;i<128;i++){
+        checkStep(p)
+        if(i===64)guest=p.score.melodyColor
+        if(i<64||i>=96)continue
+        assert.equal(p.score.melodyColor,guest)
+        if(p.voices.some(v=>v.kind===3&&v.id===guest.voice))heard=true
+      }
+      assert.ok(heard)
+      soloists.add(guest)
+    }
+    assert.equal(soloists.size,size)
+  }
+  const live=new Muar(48000,bank,config(1,[5,6,9],[1,2]))
+  const {kit,low}=live.score
+  while(live.tick<20)checkStep(live)
+  live.update(config(1,[4,5,6,9],[1,2,8]))
+  while(live.tick<67)checkStep(live)
+  assert.equal(live.score.kit,kit)
+  assert.equal(live.score.low,low)
+  assert.equal(live.score.melodyColor,influences[8])
+  live.update(config(1,[4,5,6,9],[1,2,7,8]))
+  while(live.tick<81)checkStep(live)
+  assert.equal(live.score.melodyColor,influences[8])
+  while(live.tick<193)checkStep(live)
+  assert.equal(live.score.melodyColor,influences[7])
+  console.log('Every guest takes a solo and live additions respect the current duet and rhythm section.')
+}
 function checkHandoffs(){
   const p=new Muar(48000,bank,config(0,6))
   const song=p.score
@@ -810,6 +844,7 @@ checkHarmony(process.argv.includes('--sweep'))
 checkInstruments()
 checkBlends()
 checkDuets()
+checkSoloRotation()
 checkHandoffs()
 checkRhythm()
 checkAccompaniment()

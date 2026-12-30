@@ -73,6 +73,8 @@ On the first press of **Play**, `unpack` decodes the samples in `BANK` and `buil
 
 The acoustic kit cycles through separate recordings of the same strokes. The players push and relax the beat together inside each bar, returning to the selected tempo on the next downbeat. Electronic, House and Techno keep a straight clock when they lead the rhythm section.
 
+Adding a genre keeps the current drummer and bassist when their roles are still available. With evolution on, each selected influence takes a two-bar solo before the rotation repeats. Adding an influence during a solo lets the current guest finish if still selected, then gives the newcomer the next solo.
+
 When you select influences, a second instrument can answer the lead on held notes, take a two-bar solo and hand the theme back. Strings and winds can join nearby notes in a single bow or breath by crossfading into the sustained part of the next recording.
 
 The accompaniment follows the soloist's phrasing. Classical piano can fill a rest with a different arpeggio on each return. Jazz piano leaves more space in its voicings when the lead comes in. Rock guitar alternates full downstrokes with lighter upstrokes and lets a chord ring at the end of a phrase. Electric guitar solos connect nearby notes with hammer-ons or pull-offs and introduce vibrato partway into a held note.

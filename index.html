@@ -558,7 +558,7 @@ class Arrangement {
     this.styles=s.genre.map(i=>genres[i])
     const active=this.colors
     this.colors=s.influence.map(i=>influences[i])
-    this.invited=this.colors.find(c=>c.voice&&!active.includes(c))||this.invited
+    this.invited=this.colors.find(c=>c.voice&&!active.includes(c))||this.colors.find(c=>c===this.invited)
     this.rearrange=true
     this.edited=true
   }
@@ -586,10 +586,14 @@ class Arrangement {
     const rhythm=this.styles.filter(g=>!g.quiet)
     if(!rhythm.length)rhythm.push(...this.styles)
     if(this.styles.length>2)rhythm.sort((a,b)=>Number(!!a.dance)-Number(!!b.dance))
-    this.kit=rhythm[Math.floor(this.phrase/4)%rhythm.length]
+    // Keep the pulse and bass line on live edits until their next musical change.
+    const kitTurn=Math.floor(this.phrase/4),bassTurn=Math.floor(this.phrase/2)
+    if(this.rearrange)this.kitOffset=rhythm.includes(this.kit)?rhythm.indexOf(this.kit)-kitTurn:0
+    this.kit=rhythm[(kitTurn+(this.kitOffset||0))%rhythm.length]
     this.cymbals=rhythm.find(g=>g!==this.kit&&!g.dance)||this.kit
     const others=this.styles.filter(g=>g!==this.kit)
-    const start=Math.floor(this.phrase/2)%Math.max(1,others.length)
+    if(this.rearrange)this.bassOffset=others.includes(this.low)?others.indexOf(this.low)-bassTurn:0
+    const start=(bassTurn+(this.bassOffset||0))%Math.max(1,others.length)
     this.band=[this.kit,...others.slice(start),...others.slice(0,start)]
     this.low=this.band[1]||this.kit
   }
@@ -620,14 +624,19 @@ class Arrangement {
     this.keys=chords(backing)
     this.newKeys=!!keys&&keys!==this.keys
     const size=this.colors.length
-    const turn=size<=2?this.phrase*2+Math.floor(pair/2):this.phrase*4+pair
+    // A stride coprime to the group size gives every player a full two-bar solo.
+    const stride=size<=4?1:size%2?4:size===6?5:3
+    const turn=this.phrase*stride+(size<=2?Math.floor(pair/2):pair)
+    const invited=this.invited
     if(this.invited){
-      const index=this.colors.indexOf(this.invited)
-      if(index>=0)this.colorOffset=(index+size-turn%size)%size
+      const next=this.phrase+(bar>4&&this.player.s.evolution?1:0)
+      const soloTurn=next*stride+(size<=2?1:2)
+      this.colorOffset=(this.colors.indexOf(invited)+size-soloTurn%size)%size
       this.invited=null
     }
     const color=offset=>this.colors[(this.colorOffset+turn+offset)%size]
-    this.melodyColor=color(0)
+    const finish=bar===5&&this.colors.includes(this.melodyColor)
+    if(!finish)this.melodyColor=invited||color(0)
     this.chordColor=color(size>4?bar%2?8:4:1)
     this.drumColor=color(size>8?8:2)
   }
