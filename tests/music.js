@@ -460,7 +460,7 @@ function checkReturningTakes(){
     const alt=id+'Alt'
     for(const note of bank[alt]){
       const pitch=Math.round(note.root)
-      const play=(hold=.42,slur=false)=>p.score.returningTake(id,pitch,.42,hold,.12,slur)
+      const play=(hold=.42,offset=0)=>p.score.returningTake(id,pitch,.42,hold,.12,offset)
       assert.equal(play(),id)
       let heard=false,last=id
       for(let j=0;j<12;j++){
@@ -475,9 +475,13 @@ function checkReturningTakes(){
       }
       assert.ok(heard,'No alternate attack for '+id+' '+pitch)
       assert.equal(play(3),id)
-      if(id!=='flute')assert.equal(play(.5,true),id)
+      if(id!=='flute')assert.equal(play(.5,.2),id)
     }
   }
+  const lowFlute=offset=>p.score.returningTake('flute',57,.61,1.76,.21,offset)
+  assert.equal(lowFlute(.435),'flute')
+  assert.equal(lowFlute(.435),'flute','A transposed slur would cut off the release')
+  assert.equal(lowFlute(.18),'fluteAlt')
   console.log('Returning notes can use distinct recorded attacks when the full note fits.')
 }
 function checkGuitarReturns(){
