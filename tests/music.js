@@ -118,6 +118,24 @@ function checkInterpretation(){
   }
   console.log('Returning soloists vary their emphasis and placement while keeping the written line.')
 }
+function checkTwoNoteAnswers(){
+  const p=new Muar(44100,bank,config(2,5,0,0))
+  let retained=0,moved=0,last
+  for(let i=0;i<32*128;i++){
+    checkStep(p)
+    if(i%128!==112)continue
+    const line=p.score.phrasing
+    assert.equal(p.score.steps.length,2)
+    assert.ok(Math.abs(line.motion)<=1)
+    if(last&&line.peak===last.peak){
+      assert.ok(Math.abs(line.motion-last.motion)>.61,'The accent and touch both repeated')
+      retained++
+    }else if(last)moved++
+    last=line
+  }
+  assert.ok(retained&&moved,'Two-note endings always repeat or strictly alternate accents')
+  console.log('Short answers can keep an accent and change the touch instead.')
+}
 function checkSoloSlurs(){
   for(const [m,g,seed] of [[0,6,2026],[2,5,727],[0,3,7123]]){
     const state={...config(m,g,0,0),seed}
@@ -1333,6 +1351,7 @@ function checkWorklet(){
 checkCombinations()
 checkPhrasing()
 checkInterpretation()
+checkTwoNoteAnswers()
 checkSoloSlurs()
 checkDevelopment()
 checkReharmonization()

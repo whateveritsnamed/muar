@@ -1364,25 +1364,37 @@ class Arrangement {
     const memory=this.readings[this.soloist]??=[]
     const previous=memory.find(line=>line.pattern===pattern)
     const reprise=memory.find(line=>line.bar===bar&&line.pattern===pattern)
+    const last=reprise||previous
     const call=bar%2?this.phrasing:null
     let peak=0,best=-Infinity
     for(let j=0;j<steps.length;j++){
       const gap=(steps[j+1]??16)-steps[j]
       const accent=steps[j]===this.cue? .48:this.melodyColor.accents?.includes(steps[j])? .18:0
       const cadence=bar===7&&j===steps.length-1
-      const penalty=(j===previous?.peak? .51:0)+(j===reprise?.peak? .73:0)
+      const penalty=(j===previous?.peak? .31:0)+(j===reprise?.peak? .42:0)
       const weight=this.variation()+Math.min(6,gap)*.08+accent-(cadence? .46:0)-penalty
       if(weight>best){best=weight;peak=j}
     }
+    // Always moving the accent makes two-note answers alternate like a metronome.
+    if(last&&!last.retained&&this.variation()<(steps.length===2? .49:.23))peak=last.peak
+    const retained=peak===last?.peak
+    const motion=this.touch(retained?last:null)
     const pace=this.kit.dance? .52:this.kit.quiet?1:.81
     const lean=call?-.55*call.lean+.32:this.variation()*1.34-.55
     const depth=(.22+this.variation()*.14)*pace
-    const level=call?1-.6*(call.level-1):.93+.14*this.variation()
-    const motion=this.variation()*2-1
-    const renew=this.newAttack(peak,reprise||previous)
-    this.phrasing={pattern,bar,peak,lean,depth,level,pace,motion,renew}
+    const level=(call?1-.6*(call.level-1):.95+.1*this.variation())+.044*motion
+    const renew=this.newAttack(peak,last)
+    this.phrasing={pattern,bar,peak,lean,depth,level,pace,motion,renew,retained}
     memory.unshift(this.phrasing)
     if(memory.length>12)memory.pop()
+  }
+  touch(last){
+    if(!last)return this.variation()*2-1
+    // Sample the part of [-1,1] outside the previous gesture when the accent stays put.
+    const lower=Math.max(0,1+last.motion-.62)
+    const upper=Math.max(0,1-last.motion-.62)
+    const pick=this.variation()*(lower+upper)
+    return pick<lower?pick-1:1-(pick-lower)
   }
   newAttack(peak,last){
     if(!last||this.steps.length<2||this.variation()>(last.renew<0? .85:.49))return -1

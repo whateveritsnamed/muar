@@ -83,7 +83,7 @@ On a return to the same pitch, the soloist can use another recording of the note
 
 The acoustic kit cycles through separate recordings of the same strokes. The players push and relax the beat together inside each bar, returning to the selected tempo on the next downbeat. As a solo develops, the bass and kick can pick out a syncopated note together. They ease off when another instrument answers. Electronic, House and Techno keep a straight clock when they lead the rhythm section.
 
-Each soloist remembers recent rhythms, including phrases that return on another beat. Longer notes, accents from the selected influence and cues from the rhythm section help shape the next emphasis. Timing and intensity move together across the line. A separate seeded sequence keeps these performance choices independent of the composition.
+Each soloist remembers recent rhythms, including phrases that return on another beat. Longer notes, accents from the selected influence and cues from the rhythm section help shape the next emphasis. Timing and intensity move together across the line. A two-note answer can keep its accent and change the touch, avoiding a predictable alternation. A separate seeded sequence keeps these performance choices independent of the composition.
 
 Guests can lean into a grace note, shift the emphasis between two quick strokes or change the depth of a bend. Once the theme starts developing, a turn can use the scale step above or below the main note. The answering player leaves more space after an emphatic attack and comes in sooner after a gentle one.
 
