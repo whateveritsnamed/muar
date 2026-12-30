@@ -482,6 +482,36 @@ function checkRhythm(){
   }
   console.log('Drum takes, shared phrasing and downbeats verified from 60 to 180 BPM.')
 }
+function checkEnsemble(){
+  for(const [styles,colors] of [[5,0],[[5,6,9],[1,2]],[[4,5,6,7],[3,4,7,9]],[[1,2],[5,7]]]){
+    const p=new Muar(44100,bank,config(2,styles,colors,1))
+    let cues=0,replies=0
+    for(let i=0;i<16*128;i++){
+      checkStep(p)
+      const {bassSteps,low,cue,kit,holdBack,response,steps}=p.score
+      const tick=i%16
+      if(!tick){
+        assert.equal(bassSteps[0],low.low[0])
+        if(kit.dance||low.dance)assert.deepEqual(bassSteps,low.low)
+      }
+      if(tick===cue){
+        assert.ok(bassSteps.every((n,j)=>!j||n-bassSteps[j-1]>=2))
+        assert.ok(steps.includes(tick)&&tick%4)
+        assert.ok(p.voices.some(v=>v.kind===0&&v.id===kit.kick))
+        assert.ok(p.voices.some(v=>v.kind===1))
+        assert.ok(p.voices.some(v=>v.kind===3))
+        cues++
+      }
+      if(holdBack&&response&&tick>=10){
+        assert.ok(!p.voices.some(v=>v.kind===1))
+        replies++
+      }
+    }
+    if(p.score.kit.dance)assert.equal(cues+replies,0)
+    else assert.ok(cues&&replies)
+  }
+  console.log('Bass and drums follow syncopated lead accents and leave room for answers.')
+}
 function checkAccompaniment(){
   const piano=new Muar(48000,bank,config(0,6))
   const phrases=Array.from({length:16},()=>[])
@@ -940,6 +970,7 @@ checkTrading()
 checkSoloRotation()
 checkHandoffs()
 checkRhythm()
+checkEnsemble()
 checkAccompaniment()
 checkBass()
 checkEvolution()
