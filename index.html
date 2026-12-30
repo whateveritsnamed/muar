@@ -781,7 +781,7 @@ class Arrangement {
     this.bassSteps=pattern
     this.cue=null
     this.holdBack=false
-    if(!this.player.s.evolution||this.phrase===this.startPhrase||this.kit.dance||this.low.dance)return
+    if(!this.developing||this.kit.dance||this.low.dance)return
     if(this.partner){
       // Sustain the bass under a reply so the two upper parts can trade places.
       const last=Math.max(8,this.steps.at(-1))
@@ -1087,23 +1087,35 @@ class Arrangement {
   }
   planMelody(bar){
     const pass=this.player.s.evolution?this.phrase-this.startPhrase:0
+    this.developing=pass>0
+    const interlude=this.bridge&&this.developing&&bar===3
     const line=this.melodySteps(bar)
     const reprise=pass%4===3&&bar<2
     this.quotation=null
     this.steps=pass&&!reprise&&bar!==7&&line.length?this.developLine(line,bar,pass):line
-    this.guest=!!this.melodyColor.voice&&(bar===4||bar===5)
+    if(interlude){
+      this.quotation=null
+      this.steps=this.melodyColor.voice?[4,10]:[]
+    }
+    if(this.overhang&&this.steps[0]<this.overhang){
+      const shift=this.overhang-this.steps[0]
+      this.steps=this.steps.map(i=>i+shift).filter(i=>i<=14)
+    }
+    this.overhang=0
+    this.guest=!!this.melodyColor.voice&&(interlude||bar===4||bar===5)
     const solo=this.guest?this.melodyColor.voice:this.voice
     this.handoff=!!this.soloist&&this.soloist!==solo
     if(this.steps.length)this.soloist=solo
     this.response=null
     this.partner=null
     const last=this.steps.at(-1)
-    if(pass&&bar%2&&bar<7&&last<=9){
+    if(pass&&!interlude&&bar%2&&bar<7&&last<=9){
       const other=this.guest?this.voice:this.melodyColor.voice
       this.partnerKind=other&&other!==solo?3:2
       if(this.partnerKind===3)this.partner=other
       else if(this.keys!==solo&&['piano','grand','felt','electric','nylon','keys'].includes(this.keys))this.partner=this.keys
     }
+    this.previousLine=this.played
     this.played=[]
   }
   // The call returns in bars three and five. Let the final answer ring into the next phrase.
@@ -1174,6 +1186,12 @@ class Arrangement {
       const color=scaleNotes&&!scaleNotes.includes(n%7)?6:0
       const backtrack=n!==previous?.from?0:previous.before===previous.n?86:distance>1?6:1
       let cost=shape+register+repeat+resolve+clash+color+backtrack+jump*.82
+      if(this.developing){
+        if(n===previous?.from)cost+=index?4:6
+        if(distance===1&&n-middle===middle-previous?.from)cost-=1.8
+        const last=this.previousLine
+        if(ending&&last.length===this.steps.length&&last[index].n===n&&this.played.every((v,j)=>v.n===last[j].n))cost+=28
+      }
       if(!index&&this.previousScale&&!this.previousScale.includes((midi-this.root)%12))cost+=20
       if(!index&&this.handoff&&bar)cost+=jump*1.6
       if(index&&distance===1)cost-=1.4
@@ -1245,7 +1263,7 @@ class Arrangement {
         this.edited=false
       }
       this.replyAt=null
-      if(f.voice&&bar%2&&bar!==5&&this.voice!==f.voice){
+      if(f.voice&&bar%2&&!this.guest&&this.voice!==f.voice){
         this.replyAt=bar===7?this.steps[0]:this.steps.at(-1)
       }
     }
@@ -1266,7 +1284,15 @@ class Arrangement {
     const space=ending&&this.partner?this.trade(i,midi):gap
     const beats=Math.min(space+this.swing(i+space)-this.swing(i),g.quiet?12:8)
     const span=this.q*beats
-    const length=span*(connected?(ending? .87:.99):ending? .79:guitar? .96:.88)
+    let length=span*(connected?(ending? .87:.99):ending? .79:guitar? .96:.88)
+    // Let a note shared by both chords sing past the downbeat before the answer begins.
+    if(ending&&this.developing&&bar%2===0&&bar<6&&gap<=6&&[0,2,4].includes((n-this.chords[bar+1]+28)%7)){
+      const reach=this.bridge||this.steps.length>=5?4:2
+      if(this.q*(gap+reach)<1.72){
+        this.overhang=reach
+        length=this.q*(gap+reach-.4-this.swing(i))
+      }
+    }
     const strength=!index? .45:i===this.cue? .441:accent? .425:ending? .36:.38
     const lift=1+.13*Math.sin(Math.PI*i/16)
     const entrance=this.handoff? .8+.2*Math.min(1,index*.57+i/12):1

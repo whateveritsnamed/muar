@@ -78,7 +78,7 @@ function checkDevelopment(){
   for(const [m,g,c] of [[0,6,0],[2,5,0],[1,[5,6,9],[1,2]],[2,[4,5,6,7],[3,4,7,9]],[4,all,all.map(i=>i+1)]]){
     const p=new Muar(44100,bank,{...config(m,g,c,1),seed:2026})
     const lines=new Set(),rhythms=new Set()
-    let replies=0,last
+    let replies=0,held=0,entry=0,last
     for(let phrase=0;phrase<16;phrase++){
       const pitches=[],onsets=[]
       for(let i=0;i<128;i++){
@@ -86,6 +86,10 @@ function checkDevelopment(){
         checkStep(p)
         const {steps,quotation,lastNote,scale,root}=p.score
         if(i%16===0){
+          if(entry){
+            assert.ok(!steps.length||steps[0]>=entry,'The answer cut a held note short')
+            entry=0
+          }
           assert.ok(steps.length<=6)
           assert.ok(steps.every((v,j)=>v>=0&&v<16&&(!j||v-steps[j-1]>=2)))
           if(quotation){
@@ -96,6 +100,14 @@ function checkDevelopment(){
           }
         }
         if(!lastNote||lastNote===last)continue
+        if(p.score.overhang){
+          const next=p.score.chords[(i>>4)+1]
+          assert.ok([0,2,4].includes((lastNote.n-next+28)%7))
+          const solo=p.voices.find(v=>v.kind===3&&v.id===p.score.soloist&&v.note===lastNote.midi)
+          assert.ok(solo.release>p.score.q*p.fs*(16-i%16))
+          entry=p.score.overhang
+          held++
+        }
         if(last)assert.ok(Math.abs(lastNote.midi-last.midi)<=6)
         assert.ok(scale.includes((lastNote.midi-root)%12))
         pitches.push(lastNote.midi)
@@ -105,7 +117,7 @@ function checkDevelopment(){
       lines.add(pitches.join())
       rhythms.add(onsets.join())
     }
-    assert.ok(lines.size>=10&&rhythms.size>=9&&replies>=16,'Solo stopped developing')
+    assert.ok(lines.size>=10&&rhythms.size>=9&&replies>=16&&held,'Solo stopped developing')
   }
   console.log('Long solos quote earlier phrases and vary their timing without leaving the shared scale.')
 }
