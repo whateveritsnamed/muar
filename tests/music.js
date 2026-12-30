@@ -847,6 +847,17 @@ function checkRoom(){
 }
 function checkTails(){
   const rate=48000,p=new Muar(rate,bank,config(1,8))
+  const handoff=new Muar(rate,bank,config(0,[6,9]))
+  for(const n of [55,60,64])handoff.hit('strings',2,n,.18,.8,.4)
+  const [common,foreign,ending]=handoff.voices
+  for(const v of handoff.voices)v.age=rate*.9
+  ending.pos=ending.buf.L.length-100
+  const progress=(common.age-common.release)/common.tail
+  handoff.sustainStrings([55,59,64],.55)
+  assert.ok(common.tail>foreign.tail)
+  assert.ok(Math.abs((common.age-common.release)/common.tail-progress)<1e-8)
+  assert.equal(ending.tail,rate*.4)
+  assert.equal(foreign.tail,rate*.4)
   const left=new Float32Array(128),right=new Float32Array(128)
   let mid=0,side=0
   for(let block=0;block<500;block++){

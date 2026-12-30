@@ -1054,7 +1054,9 @@ class Arrangement {
     const sustain=g.dance&&change
     if(!thin&&(!this.response||i<this.response.at))this.accompany(i,bar,lag,sustain)
     const cushion=sustain||this.part%2||this.form===1||classical||name==='Cinematic'
-    if(!i&&change&&this.keys!=='strings'&&cushion&&!(classical&&(bar===4||bar===5))){
+    const pad=change&&this.keys!=='strings'&&cushion&&!(classical&&(bar===4||bar===5))
+    if(!i&&this.newKeys&&this.keys!=='strings'&&!pad)this.player.sustainStrings(notes,Math.min(.65,this.q*4))
+    if(!i&&pad){
       const layer=g.dance&&name!=='House'?'silk':'strings'
       const length=this.q*(this.chords[bar+1]===degree?29:14)
       const second=this.pitch(degree+1,2)
@@ -1445,6 +1447,19 @@ class Muar {
   }
   setMix(s) {
     for(let i=0;i<6;i++)this.target[i]=Math.pow(s.levels[i]*.01,1.35)
+  }
+  sustainStrings(notes,seconds){
+    for(const v of this.voices){
+      if(v.kind!==2||v.id!=='strings'||v.fading||v.age<0||!notes.includes(v.note))continue
+      const progress=Math.max(0,(v.age-v.release)/v.tail)
+      if(progress>=.5)continue
+      const left=(v.buf.L.length-v.pos-1)/v.ratio
+      const extra=Math.min(seconds*this.fs,left-(v.release+v.tail-v.age))
+      if(extra<=0||v.release<=progress*extra)continue
+      // Keep the envelope at its current level while stretching the remaining release.
+      v.release-=progress*extra
+      v.tail+=extra
+    }
   }
   releaseOutside(root,scale){
     const release=[.07,.075,.16,.135,.105]
