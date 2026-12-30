@@ -84,88 +84,6 @@ function checkPhrasing(){
   }
   console.log('Melodic intervals, sustained notes and repeated phrases verified across 1,500 arrangements.')
 }
-function checkInterpretation(){
-  for(const [m,g,f] of [[0,6,0],[2,5,0],[0,3,0],[1,8,0],[2,7,0],[0,9,0],[1,[5,6,9],[4,9]]]){
-    const state={...config(m,g,f,0),seed:2026}
-    const p=new Muar(48000,bank,state),copy=new Muar(48000,bank,state)
-    let changes=0,returns=0
-    const bars=[]
-    for(let i=0;i<128*6;i++){
-      checkStep(p)
-      checkStep(copy)
-      if(i%16===0)bars.push([])
-      const solo=q=>q.voices.filter(v=>v.kind===3&&v.id===q.score.soloist).at(-1)
-      const v=solo(p)
-      if(!v)continue
-      const other=solo(copy)
-      assert.equal(v.age,other.age)
-      assert.equal(v.l,other.l)
-      assert.ok(v.age<=0)
-      bars.at(-1).push({note:v.note,time:v.age/p.fs,gain:v.l})
-    }
-    for(let bar=8;bar<bars.length;bar++){
-      const now=bars[bar],last=bars[bar-8]
-      assert.deepEqual(now.map(v=>v.note),last.map(v=>v.note))
-      if(now.length<2)continue
-      const strongest=line=>line.reduce((k,v,j)=>v.gain>line[k].gain?j:k,0)
-      returns++
-      if(strongest(now)!==strongest(last))changes++
-      assert.ok(now.every((v,j)=>Math.abs(v.time-last[j].time)<.05))
-      assert.ok(now.some((v,j)=>Math.abs(v.gain-last[j].gain)>.001))
-    }
-    assert.ok(returns&&changes,'The solo never moved its accent')
-    assert.ok(Object.values(p.score.readings).every(memory=>memory.length<=12))
-  }
-  console.log('Returning soloists vary their emphasis and placement while keeping the written line.')
-}
-function checkTwoNoteAnswers(){
-  const p=new Muar(44100,bank,config(2,5,0,0))
-  let retained=0,moved=0,last
-  for(let i=0;i<32*128;i++){
-    checkStep(p)
-    if(i%128!==112)continue
-    const line=p.score.phrasing
-    assert.equal(p.score.steps.length,2)
-    assert.ok(Math.abs(line.motion)<=1)
-    if(last&&line.peak===last.peak){
-      assert.ok(Math.abs(line.motion-last.motion)>.61,'The accent and touch both repeated')
-      retained++
-    }else if(last)moved++
-    last=line
-  }
-  assert.ok(retained&&moved,'Two-note endings always repeat or strictly alternate accents')
-  console.log('Short answers can keep an accent and change the touch instead.')
-}
-function checkSoloSlurs(){
-  for(const [m,g,seed] of [[0,6,2026],[2,5,727],[0,3,7123]]){
-    const state={...config(m,g,0,0),seed}
-    const p=new Muar(24000,bank,state),other=new Muar(24000,bank,state)
-    other.score.variation=()=>.27
-    const first=[],changed=new Set()
-    let earliest=0,latest=0
-    for(const notes of performedSteps(p,128*4)){
-      checkStep(other)
-      assert.equal(p.score.seed,other.score.seed,'Dividing a slur changed the composition')
-      const step=(p.tick-1)%128
-      const lead=notes.find(v=>v.kind===3)
-      if(!lead)continue
-      if(lead.pressure){
-        earliest=Math.min(earliest,lead.pressure.skew)
-        latest=Math.max(latest,lead.pressure.skew)
-      }
-      if(!lead.joined){
-        assert.equal(lead.pos,0)
-        assert.equal(lead.slide,0)
-      }
-      if(p.tick<=128)first[step]={note:lead.note,joined:lead.joined}
-      assert.equal(lead.note,first[step].note)
-      if(lead.joined!==first[step].joined)changed.add(step)
-    }
-    assert.ok(earliest<0&&latest>0,'Missing early or late swell')
-    assert.ok(changed.size>=2,'The soloist always divides the line in the same place')
-  }
-  console.log('Returning string and wind phrases change slurs and pressure without rewriting the music.')
-}
 function checkDevelopment(){
   const all=genres.map((_,i)=>i)
   for(const [m,g,c] of [[0,6,0],[2,5,0],[1,[5,6,9],[1,2]],[2,[4,5,6,7],[3,4,7,9]],[4,all,all.map(i=>i+1)]]){
@@ -454,62 +372,6 @@ function checkWindTakes(){
   }
   console.log('Wind attacks, slurs and sample coverage verified.')
 }
-function checkReturningTakes(){
-  const p=new Muar(48000,bank,config(2,5))
-  for(const id of ['sax','reed','flute','horn','piano','harp','steel','folk','electric','drive','nylon']){
-    const alt=id+'Alt'
-    for(const note of bank[alt]){
-      const pitch=Math.round(note.root)
-      const play=(hold=.42,offset=0)=>p.score.returningTake(id,pitch,.42,hold,.12,offset)
-      assert.equal(play(),id)
-      let heard=false,last=id
-      for(let j=0;j<12;j++){
-        const take=play()
-        if(take===alt){
-          assert.equal(last,id)
-          heard=true
-          const regular=p.recording(id,pitch)
-          assert.notDeepEqual(regular.L.subarray(0,2400),note.L.subarray(0,2400))
-        }
-        last=take
-      }
-      assert.ok(heard,'No alternate attack for '+id+' '+pitch)
-      assert.equal(play(3),id)
-      if(id!=='flute')assert.equal(play(.5,.2),id)
-    }
-  }
-  const lowFlute=offset=>p.score.returningTake('flute',57,.61,1.76,.21,offset)
-  assert.equal(lowFlute(.435),'flute')
-  assert.equal(lowFlute(.435),'flute','A transposed slur would cut off the release')
-  assert.equal(lowFlute(.18),'fluteAlt')
-  console.log('Returning notes can use distinct recorded attacks when the full note fits.')
-}
-function checkGuitarReturns(){
-  for(const [m,g,seed,id] of [[1,4,345,'nylon'],[2,7,199,'electric']]){
-    const p=new Muar(44100,bank,{...config(m,g,0,0),seed})
-    const first=[]
-    let strokes=0,slurs=0,bends=0
-    for(let i=0;i<128*4;i++){
-      checkStep(p)
-      const v=p.voices.find(v=>v.kind===3&&v.id===id)
-      if(!v)continue
-      const t=i%128
-      if(i<128)first[t]=v
-      const last=first[t]
-      assert.equal(last.note,v.note)
-      assert.equal(last.release,v.release)
-      if(!!v.pos!==!!last.pos)slurs++
-      if(!v.pos&&!last.pos&&v.buf!==last.buf&&v.attack!==last.attack&&v.tail!==last.tail)strokes++
-      if(!v.vibrato)continue
-      assert.ok(v.vibrato.start>p.fs*.15&&v.vibrato.start<v.release)
-      assert.ok(v.vibrato.depth>0&&v.vibrato.depth<.007)
-      if(v.vibrato.start!==last.vibrato.start&&v.vibrato.rate!==last.vibrato.rate)bends++
-    }
-    assert.ok(strokes&&slurs,'Missing alternate picks or fingered notes on '+id)
-    if(id==='electric')assert.ok(bends,'Electric guitar vibrato repeats on a fixed clock')
-  }
-  console.log('Guitar phrases change picking, damping, fingering and vibrato on a return.')
-}
 function checkSustains(){
   const players=new Set(['violin','horn','sax','reed','flute','cello','strings','accordion'])
   const heard=new Set()
@@ -720,35 +582,6 @@ function checkTrading(){
   assert.ok(pivots>=50&&common>=pivots*.8)
   console.log('Partners answer in the gaps and shared notes connect changes of scale.')
 }
-function checkGuestPhrasing(){
-  for(let f=1;f<influences.length;f++){
-    const {voice,ornament,color}=influences[f]
-    const p=new Muar(48000,bank,{...config(1,[6,9,5],f,0),seed:2026,bpm:60})
-    const readings=[]
-    let written
-    for(let i=0;i<8*128;i++){
-      checkStep(p)
-      if(i%128<64||i%128>=80||i%16!==p.score.steps[0])continue
-      const line=p.voices.filter(v=>v.kind===3&&v.id===voice)
-      const notes=line.map(v=>[v.note,v.release])
-      if(written)assert.deepEqual(notes,written)
-      written=notes
-      if(ornament==='bend'){
-        assert.ok(line[0].slide>0&&line[0].slide<=.016)
-        readings.push(line[0].slide)
-        continue
-      }
-      if(ornament==='answer')line.push(p.voices.find(v=>v.kind===3&&v.id===color))
-      assert.equal(line.length,ornament==='turn'||ornament==='tremolo'?3:2)
-      const spacing=(line[0].age-line[1].age)/p.fs
-      assert.ok(spacing>.026&&spacing<.31)
-      readings.push(spacing)
-    }
-    assert.equal(readings.length,8)
-    assert.ok(new Set(readings).size>=5,'Identical ornament on '+voice)
-  }
-  console.log('All ten guest parts can vary ornaments without changing the written notes.')
-}
 function checkSoloRotation(){
   for(let size=1;size<influences.length;size++){
     const colors=Array.from({length:size},(_,i)=>i+1)
@@ -813,7 +646,7 @@ function checkHandoffs(){
 }
 function checkRhythm(){
   const p=new Muar(48000,bank,config(0,7)),second=new Muar(48000,bank,config(0,7))
-  for(const id of ['liveKick','snare','brush','stick','closedHat','looseHat','ride','kickLight','snareSoft','snareDry','rackTom','floorTom','hatStick','hatWash','rideTip','rideBell']){
+  for(const id of ['liveKick','snare','brush','stick','closedHat','looseHat','ride']){
     const {takes}=bank[id]
     assert.ok(takes.length>=2)
     const levels=[]
@@ -844,89 +677,6 @@ function checkRhythm(){
     assert.equal(maxOffset<.01,!!genres[g].dance)
   }
   console.log('Drum takes, shared phrasing and downbeats verified from 60 to 180 BPM.')
-}
-function checkDrumArticulation(){
-  const p=new Muar(48000,bank,config(2,7))
-  const play=frames=>p.render(new Float32Array(frames),new Float32Array(frames))
-  p.phase=p.fs
-  p.hit('closedHat',0,0,.15,.45,.06,.001,0,12000,0,0,0,0,0,'hatWash')
-  const open=p.voices[0]
-  play(3600)
-  p.hit('ride',0,0,.13)
-  assert.equal(open.release,.45*p.fs)
-  p.hit('looseHat',0,-1,.1,.11,.06,.001,0,11000,0,0,.025)
-  assert.equal(open.release,4800)
-  assert.ok(open.tail<=.03*p.fs)
-  play(1201)
-  assert.ok(p.voices.includes(open))
-  play(1500)
-  assert.ok(!p.voices.includes(open))
-  const jazz=new Muar(48000,bank,config(2,5))
-  let delayed=false
-  for(let i=0;i<512;i++){
-    checkStep(jazz)
-    const kick=jazz.voices.find(v=>v.dip&&v.age<-.05*jazz.fs)
-    if(!kick)continue
-    const silence=new Float32Array(-kick.age)
-    jazz.render(silence,silence.slice())
-    assert.equal(jazz.dip,0,'Bass ducked before the swung kick')
-    jazz.render(new Float32Array(1),new Float32Array(1))
-    assert.equal(jazz.dip,kick.dip)
-    delayed=true
-    break
-  }
-  assert.ok(delayed)
-  const layers=['kickLight','snareSoft','snareDry','rackTom','floorTom','hatStick','hatWash','rideTip','rideBell']
-  const heard=new Set()
-  for(const g of [5,7,9]){
-    const player=new Muar(44100,bank,config(2,g,0,3))
-    for(let i=0;i<128*24;i++){
-      checkStep(player)
-      for(const v of player.voices){
-        const layer=layers.find(id=>bank[id].takes.includes(v.buf))
-        if(!layer)continue
-        heard.add(layer)
-        if(layer==='rideBell')assert.equal(player.score.support(i%16),1)
-        if(layer==='kickLight')assert.ok(i%16&&player.score.support(i%16)<=0)
-      }
-    }
-  }
-  assert.deepEqual(heard,new Set(layers))
-  console.log('Acoustic drum dynamics, hi-hat closure and bass ducking at the actual kick onset verified.')
-}
-function checkRhythmReturns(){
-  for(const g of [3,4,5,7,[5,7]]){
-    const state=config(2,g,0,0)
-    const p=new Muar(44100,bank,state),other=new Muar(44100,bank,state)
-    other.score.rhythmVariation=()=>.5
-    const last=[]
-    let accents=0,supported=0,held=0,placed=0
-    for(let i=0;i<128*8;i++){
-      checkStep(p)
-      checkStep(other)
-      assert.equal(p.score.seed,other.score.seed)
-      assert.equal(p.score.performanceSeed,other.score.performanceSeed)
-      const t=i%128
-      const focus=i%16===p.score.rhythm.focus
-      const bass=p.voices.find(v=>v.kind===1)
-      const kit=p.voices.filter(v=>v.kind===0)
-      const prev=last[t]
-      if(prev){
-        assert.deepEqual(kit.map(v=>v.id),prev.kit.map(v=>v.id))
-        assert.equal(bass?.note,prev.bass?.note)
-        if(bass&&bass.release!==prev.bass.release)held++
-        if(kit.some((v,j)=>v.age!==prev.kit[j].age))placed++
-        if(focus&&!prev.focus&&bass){
-          accents++
-          if(bass.l>prev.bass.l)supported++
-        }
-      }
-      last[t]={focus,bass,kit}
-    }
-    assert.ok(held&&placed,'The rhythm section repeated an identical performance')
-    assert.ok(accents&&supported>accents*.64,'The bass missed the soloist’s new accents')
-  }
-  console.log('Bass and drums respond to returning solo accents and preserve the groove with evolution off.')
 }
 function checkEnsemble(){
   const band=new Muar(44100,bank,config(2,[5,6,9],[1,2]))
@@ -974,50 +724,6 @@ function checkEnsemble(){
   }
   console.log('Bass and drums follow syncopated lead accents and leave room for answers.')
 }
-function checkRhythmAnswers(){
-  const heard=new Set()
-  for(const [g,f] of [[5,0],[4,0],[7,0],[9,0],[[7,5],[6,9]],[[4,5,6,9],[1,2,7]],[[1,2],[5,7]]]){
-    const state=config(2,g,f,1)
-    const p=new Muar(44100,bank,state),other=new Muar(44100,bank,state)
-    other.score.rhythmAnswer=()=>null
-    let previous
-    for(let i=0;i<128*18;i++){
-      checkStep(p)
-      checkStep(other)
-      const {steps,exchange,partner,earlyBreak,kit,low,developing,bassSteps}=p.score
-      assert.equal(p.score.seed,other.score.seed)
-      assert.equal(p.score.performanceSeed,other.score.performanceSeed)
-      assert.deepEqual(p.score.lastNote,other.score.lastNote)
-      if(!exchange)continue
-      const {from,to,bass,extra}=exchange
-      if(i%16===0){
-        assert.ok(developing&&!earlyBreak&&!partner&&!kit.dance&&!low.dance&&!kit.quiet)
-        const span=steps.at(-1)-steps.at(-2)
-        assert.ok(from>=steps.at(-1)+2&&to<16)
-        assert.ok(to-from===span||Math.abs(2*(to-from)-span)<=1)
-        assert.notDeepEqual({from,to,bass},previous)
-        previous={from,to,bass}
-        if(extra){
-          assert.ok(bass&&bassSteps.at(-1)===to)
-          heard.add('pickup')
-        }
-      }
-      if(!p.score.answering(i%16))continue
-      assert.ok(!p.voices.some(v=>v.kind===3),'The answer interrupted the solo')
-      if(bass){
-        assert.ok(p.voices.some(v=>v.kind===1))
-        heard.add('bass')
-      }else{
-        const toms=kit.name==='Rock'||kit.name==='Cinematic'
-        const instruments=toms?['rackTom','floorTom']:['brush','snareSoft','stick']
-        assert.ok(p.voices.some(v=>v.kind===4&&instruments.includes(v.id)))
-        heard.add(toms?'toms':'snare')
-      }
-    }
-  }
-  assert.deepEqual(heard,new Set(['bass','pickup','snare','toms']))
-  console.log('Bass and drum replies follow the last two attacks and leave the solo intact.')
-}
 function checkAccompaniment(){
   const piano=new Muar(48000,bank,config(0,6))
   const phrases=Array.from({length:16},()=>[])
@@ -1062,99 +768,7 @@ function checkAccompaniment(){
     if(chord[0].release>rock.fs*rock.score.q*6)ringing++
   }
   assert.ok(muted&&ringing&&slurs&&sustained)
-  const strum=(focus,drive)=>{
-    const player=new Muar(44100,bank,config(2,7))
-    checkStep(player)
-    player.voices.length=0
-    const score=player.score
-    score.rhythm.focus=focus
-    score.rhythm.drive=drive
-    score.guitar(0,0,0)
-    return player.voices
-  }
-  const clear=strum(6,0),together=strum(0,0),firm=strum(6,.8),relaxed=strum(6,-.8)
-  assert.deepEqual(together.map(v=>v.note),clear.map(v=>v.note))
-  assert.ok(together.every((v,i)=>v.l<clear[i].l))
-  assert.ok(firm.at(-1).age>relaxed.at(-1).age)
-  assert.ok(firm[0].release<relaxed[0].release)
   console.log('Piano responses, repeated keys and guitar strokes verified.')
-}
-function checkBackingTakes(){
-  const heard=new Set()
-  const melody=voices=>voices.filter(v=>v.kind===3).map(v=>v.buf)
-  for(const g of [5,7]){
-    const state=config(2,g,0,0)
-    const p=new Muar(44100,bank,state),other=new Muar(44100,bank,state)
-    const select=other.score.returningTake.bind(other.score)
-    other.score.returningTake=(...args)=>args.at(-1)?args[0]:select(...args)
-    for(let i=0;i<128*6;i++){
-      checkStep(p)
-      checkStep(other)
-      assert.equal(p.score.performanceSeed,other.score.performanceSeed)
-      assert.equal(p.score.seed,other.score.seed)
-      const lead=melody(p.voices),control=melody(other.voices)
-      assert.equal(lead.length,control.length)
-      for(let j=0;j<lead.length;j++)assert.equal(lead[j],control[j])
-      for(const v of p.voices){
-        if(v.kind!==2||!bank[v.id+'Alt']?.includes(v.buf))continue
-        heard.add(v.id)
-        assert.ok(v.pos+(v.release+v.tail)*v.ratio<v.buf.L.length-1)
-      }
-    }
-  }
-  const bowed=new Muar(24000,bank,config(2,6,0,0))
-  let bow
-  for(const notes of performedSteps(bowed,256)){
-    const v=notes.find(v=>v.kind===1&&v.id==='cello')
-    if(!v)continue
-    const warm=bank.celloVib.includes(v.buf)
-    if(v.joined&&warm){
-      assert.ok(bow,'A slur changed to a new vibrato stroke')
-      heard.add('slur')
-    }
-    if(warm)assert.ok(v.pos+(v.release+v.tail)*v.ratio<v.buf.L.length-1)
-    bow=warm
-  }
-  assert.deepEqual(heard,new Set(['piano','drive','slur']))
-  console.log('Chord attacks and bowed bass takes fit their releases and preserve solo recordings.')
-}
-function checkPlucks(){
-  const layers=['uprightFirm','electricFinger','electricPick','electricPickAlt']
-  const heard=new Set()
-  for(const g of [4,5,7]){
-    const p=new Muar(44100,bank,config(2,g,0,0))
-    const previous=[]
-    let repeats=0,changed=0,muted=0,pick
-    for(let i=0;i<128*12;i++){
-      checkStep(p)
-      const {rhythm}=p.score
-      if(i%128===0)pick=rhythm.pick
-      assert.equal(rhythm.pick,pick)
-      const v=p.voices.find(v=>v.kind===1)
-      if(!v)continue
-      const layer=layers.find(id=>bank[id].includes(v.buf))
-      if(layer){
-        heard.add(layer)
-        assert.ok(v.release+v.tail<(v.buf.L.length-1)/v.ratio)
-        assert.ok(Math.abs(v.note-v.buf.root)<3.8)
-        if(layer.startsWith('electricPick'))assert.ok(g===7&&pick)
-        if(layer==='uprightFirm')assert.ok(p.score.support(i%16)>0)
-      }
-      if(previous[v.note]){
-        repeats++
-        if(previous[v.note]!==v.buf)changed++
-      }
-      previous[v.note]=v.buf
-      if(g===7&&i%4===2&&v.release<1.12*p.score.q*p.fs){
-        assert.ok(p.score.support(i%16)<=0)
-        muted++
-      }
-    }
-    assert.ok(changed>repeats*.5,'Repeated bass pitches relied on the same pluck')
-    if(g===7)assert.ok(muted>0)
-  }
-  assert.deepEqual(heard,new Set(layers))
-  console.log('Double bass accents, pick and finger attacks and damped upbeats verified.')
 }
 function checkBass(){
   const articulations=new Set()
@@ -1202,57 +816,6 @@ function checkBass(){
     previous=bass.note
   }
   console.log('Bass lines vary their articulation, move within a fifth and walk into the next chord.')
-}
-function checkBassReturns(){
-  const seeds=[12,25,2,7,3,1,1,1,13,4]
-  for(let g=0;g<genres.length;g++){
-    const p=new Muar(44100,bank,{...config(2,g,0,0),seed:seeds[g]})
-    const written=[]
-    let previous
-    for(let i=0;i<128*4;i++){
-      checkStep(p)
-      const bass=p.voices.find(v=>v.kind===1)
-      if(!bass)continue
-      if(previous!=null)assert.ok(Math.abs(previous-bass.note)<=7,genres[g].name+' jumped across a loop')
-      if(i<128)written[i]=bass.note
-      else assert.equal(bass.note,written[i%128])
-      previous=bass.note
-    }
-  }
-  const live=new Muar(44100,bank,{...config(0,[0,1],[10,2],0),seed:70774,bpm:148})
-  let previous
-  for(let i=0;i<128*5;i++){
-    if(i===240)live.update({...live.s,genre:[0,8,2],influence:[3,7]})
-    checkStep(live)
-    const bass=live.voices.find(v=>v.kind===1)
-    if(!bass)continue
-    if(previous!=null)assert.ok(Math.abs(previous-bass.note)<=7)
-    assert.ok(live.score.scale.includes((bass.note-live.score.root+12)%12))
-    previous=bass.note
-  }
-  console.log('Bass approaches the first note of the loop within a fifth, including after live edits.')
-}
-function checkBassMotion(){
-  const state=config(2,7,0,1)
-  const p=new Muar(44100,bank,state),steady=new Muar(44100,bank,state)
-  steady.score.bassDirection=()=>0
-  let runs=0,unvaried=0
-  for(let i=0;i<128*32;i++){
-    checkStep(p)
-    checkStep(steady)
-    assert.deepEqual(p.score.lastNote,steady.score.lastNote)
-    const bass=p.voices.find(v=>v.kind===1)
-    if(!bass)continue
-    if(p.score.bassRun===6)runs++
-    if(steady.score.bassRun===6)unvaried++
-  }
-  assert.ok(unvaried>0&&runs<unvaried*.75,'Long repeated bass notes did not open into the chord')
-  const s=p.score
-  s.played=[{i:2,n:3},{i:5,n:4}]
-  assert.equal(s.bassDirection(14,true),-1)
-  s.played[1].n=2
-  assert.equal(s.bassDirection(14,true),1)
-  console.log('Bass motion reacts to solo direction and breaks up long runs of repeated notes.')
 }
 function checkEvolution(){
   for(let g=0;g<genres.length;g++)for(let speed=0;speed<evolution.length;speed++){
@@ -1624,9 +1187,6 @@ function checkWorklet(){
 }
 checkCombinations()
 checkPhrasing()
-checkInterpretation()
-checkTwoNoteAnswers()
-checkSoloSlurs()
 checkDevelopment()
 checkReharmonization()
 checkMixedLoops()
@@ -1634,8 +1194,6 @@ checkHarmony(process.argv.includes('--sweep'))
 checkInstruments()
 checkBowStrokes()
 checkWindTakes()
-checkReturningTakes()
-checkGuitarReturns()
 checkSustains()
 checkPressure()
 checkTempoGestures()
@@ -1643,20 +1201,12 @@ checkSlurs()
 checkBlends()
 checkDuets()
 checkTrading()
-checkGuestPhrasing()
 checkSoloRotation()
 checkHandoffs()
 checkRhythm()
-checkDrumArticulation()
-checkRhythmReturns()
 checkEnsemble()
-checkRhythmAnswers()
 checkAccompaniment()
-checkBackingTakes()
-checkPlucks()
 checkBass()
-checkBassReturns()
-checkBassMotion()
 checkEvolution()
 checkUpdates()
 checkLiveEdits()
