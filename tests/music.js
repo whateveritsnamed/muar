@@ -406,6 +406,32 @@ function checkWindTakes(){
   }
   console.log('Wind attacks, slurs and sample coverage verified.')
 }
+function checkReturningTakes(){
+  const p=new Muar(48000,bank,config(2,5))
+  for(const id of ['sax','reed','flute','horn','piano','harp','steel','folk']){
+    const alt=id+'Alt'
+    for(const note of bank[alt]){
+      const pitch=Math.round(note.root)
+      const play=(hold=.42,slur=false)=>p.score.returningTake(id,pitch,.42,hold,.12,slur)
+      assert.equal(play(),id)
+      let heard=false,last=id
+      for(let j=0;j<12;j++){
+        const take=play()
+        if(take===alt){
+          assert.equal(last,id)
+          heard=true
+          const regular=p.recording(id,pitch)
+          assert.notDeepEqual(regular.L.subarray(0,2400),note.L.subarray(0,2400))
+        }
+        last=take
+      }
+      assert.ok(heard,'No alternate attack for '+id+' '+pitch)
+      assert.equal(play(3),id)
+      if(id!=='flute')assert.equal(play(.5,true),id)
+    }
+  }
+  console.log('Returning notes can use distinct recorded attacks when the full note fits.')
+}
 function checkSustains(){
   const players=new Set(['violin','horn','sax','reed','flute','cello','strings','accordion'])
   const heard=new Set()
@@ -1229,6 +1255,7 @@ checkHarmony(process.argv.includes('--sweep'))
 checkInstruments()
 checkBowStrokes()
 checkWindTakes()
+checkReturningTakes()
 checkSustains()
 checkPressure()
 checkTempoGestures()
