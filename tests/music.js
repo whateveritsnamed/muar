@@ -313,6 +313,7 @@ function checkBowStrokes(){
   const first=bow(.42,.17),second=bow(.42,.17)
   assert.notEqual(first,second)
   assert.equal(bow(.42,.17),first)
+  assert.ok(!score.articulation('violin',3,67,.42,.17,false,true).endsWith('Short'))
   assert.notDeepEqual(p.recording(first,67).L,p.recording(second,67).L)
   const takes=new Set()
   for(let i=0;i<512;i++){
@@ -335,6 +336,7 @@ function checkWindTakes(){
     assert.ok(first.endsWith('Short')&&second.endsWith('Short'))
     assert.notDeepEqual(p.recording(first,midi).L,p.recording(second,midi).L)
     assert.ok(!select(id,midi,.16,true).endsWith('Short'))
+    assert.ok(!p.score.articulation(id,3,midi,.36,.16,false,true).endsWith('Short'))
   }
   assert.equal(select('flute',62,.28),'flutePlain')
   assert.equal(select('flute',62,.81),'flute')
@@ -366,6 +368,27 @@ function checkSustains(){
   assert.deepEqual(heard,players)
   console.log('Sustained strings and winds have enough recorded sound at 60 BPM.')
 }
+function checkPressure(){
+  const rate=48000
+  for(const id of ['sax','reed','flute','horn','violin','cello','strings','accordion']){
+    const play=carry=>{
+      const state={...config(0,6),space:0,levels:[0,0,0,80,0,0]}
+      const p=new Muar(rate,bank,state)
+      p.phase=rate
+      p.hit(id,3,id==='cello'?41:65,.3,.75,.1,.004,0,6000,0,0,0,0,0,id,{carry})
+      const samples=new Float32Array(rate*.75)
+      p.render(samples,samples.slice())
+      const power=samples.slice(-2400).reduce((a,v)=>a+v*v,0)
+      return {power,position:p.voices[0].pos}
+    }
+    const ending=play(false),continuing=play(true)
+    assert.ok(ending.power>0&&ending.power<continuing.power*.9,id+' failed to release pressure')
+    if(['sax','reed','flute','horn'].includes(id)){
+      assert.ok(ending.position<continuing.position&&ending.position>continuing.position*.999)
+    }else assert.equal(ending.position,continuing.position)
+  }
+  console.log('Bows and winds maintain their tone inside a phrase and ease off at the end.')
+}
 function checkSlurs(){
   for(const fs of [44100,48000,96000])for(const id of ['sax','reed','violin','flute','cello','horn']){
     const p=new Muar(fs,bank,config(2,6))
@@ -376,14 +399,14 @@ function checkSlurs(){
     const [old,other]=p.voices
     old.age=other.age=.51*fs
     const progress=(old.age-old.release)/old.tail
-    p.hit(id,kind,note+2,.28,.7,.12,attack,0,5000,0,0,delay,0,.26,id,true)
+    p.hit(id,kind,note+2,.28,.7,.12,attack,0,5000,0,0,delay,0,.26,id,{slur:true})
     const next=p.voices.at(-1)
     assert.ok(next.joined)
     assert.equal(old.release,old.age-next.age)
     assert.equal(old.tail,next.attack)
     assert.equal(old.link,1-progress*progress*(3-2*progress))
     assert.equal(other.link,0)
-    p.hit(id,kind,note,.23,.7,.12,attack,0,5000,0,0,delay,0,.21,id,true)
+    p.hit(id,kind,note,.23,.7,.12,attack,0,5000,0,0,delay,0,.21,id,{slur:true})
     assert.ok(!p.voices.at(-1).joined,'A scheduled note was linked twice')
   }
   console.log('Slurs crossfade on the scheduled onset and leave the other parts alone.')
@@ -1120,6 +1143,7 @@ checkInstruments()
 checkBowStrokes()
 checkWindTakes()
 checkSustains()
+checkPressure()
 checkSlurs()
 checkBlends()
 checkDuets()
