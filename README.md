@@ -89,6 +89,8 @@ The bass player and drummer share a two-bar gesture. Both listen for the soloist
 
 The double bass can dig in on an accent. Rock bass keeps a pick or fingerstyle sound for the whole eight-bar phrase. On repeated notes the player favors a different pluck and can damp a weak upbeat early. An alternate recording must cover the note and its release at the requested pitch.
 
+With evolution on, the bassist or drummer can answer the last two notes of a solo line in the space before the next bar. They keep the spacing or halve a longer interval. The bass can turn in the opposite direction and lead into the next chord. The drummer can follow the contour across two toms. They avoid repeating the same answer and sit out when a partner is already answering.
+
 Each soloist remembers recent rhythms, including phrases that return on another beat. Longer notes, accents from the selected influence and cues from the rhythm section help shape the next emphasis. Timing and intensity move together across the line. A two-note answer can keep its accent and change the touch, avoiding a predictable alternation. A separate seeded sequence keeps these performance choices independent of the composition.
 
 Guests can lean into a grace note, shift the emphasis between two quick strokes or change the depth of a bend. Once the theme starts developing, a turn can use the scale step above or below the main note. The answering player leaves more space after an emphatic attack and comes in sooner after a gentle one.

@@ -974,6 +974,50 @@ function checkEnsemble(){
   }
   console.log('Bass and drums follow syncopated lead accents and leave room for answers.')
 }
+function checkRhythmAnswers(){
+  const heard=new Set()
+  for(const [g,f] of [[5,0],[4,0],[7,0],[9,0],[[7,5],[6,9]],[[4,5,6,9],[1,2,7]],[[1,2],[5,7]]]){
+    const state=config(2,g,f,1)
+    const p=new Muar(44100,bank,state),other=new Muar(44100,bank,state)
+    other.score.rhythmAnswer=()=>null
+    let previous
+    for(let i=0;i<128*18;i++){
+      checkStep(p)
+      checkStep(other)
+      const {steps,exchange,partner,earlyBreak,kit,low,developing,bassSteps}=p.score
+      assert.equal(p.score.seed,other.score.seed)
+      assert.equal(p.score.performanceSeed,other.score.performanceSeed)
+      assert.deepEqual(p.score.lastNote,other.score.lastNote)
+      if(!exchange)continue
+      const {from,to,bass,extra}=exchange
+      if(i%16===0){
+        assert.ok(developing&&!earlyBreak&&!partner&&!kit.dance&&!low.dance&&!kit.quiet)
+        const span=steps.at(-1)-steps.at(-2)
+        assert.ok(from>=steps.at(-1)+2&&to<16)
+        assert.ok(to-from===span||Math.abs(2*(to-from)-span)<=1)
+        assert.notDeepEqual({from,to,bass},previous)
+        previous={from,to,bass}
+        if(extra){
+          assert.ok(bass&&bassSteps.at(-1)===to)
+          heard.add('pickup')
+        }
+      }
+      if(!p.score.answering(i%16))continue
+      assert.ok(!p.voices.some(v=>v.kind===3),'The answer interrupted the solo')
+      if(bass){
+        assert.ok(p.voices.some(v=>v.kind===1))
+        heard.add('bass')
+      }else{
+        const toms=kit.name==='Rock'||kit.name==='Cinematic'
+        const instruments=toms?['rackTom','floorTom']:['brush','snareSoft','stick']
+        assert.ok(p.voices.some(v=>v.kind===4&&instruments.includes(v.id)))
+        heard.add(toms?'toms':'snare')
+      }
+    }
+  }
+  assert.deepEqual(heard,new Set(['bass','pickup','snare','toms']))
+  console.log('Bass and drum replies follow the last two attacks and leave the solo intact.')
+}
 function checkAccompaniment(){
   const piano=new Muar(48000,bank,config(0,6))
   const phrases=Array.from({length:16},()=>[])
@@ -1501,6 +1545,7 @@ checkRhythm()
 checkDrumArticulation()
 checkRhythmReturns()
 checkEnsemble()
+checkRhythmAnswers()
 checkAccompaniment()
 checkPlucks()
 checkBass()
