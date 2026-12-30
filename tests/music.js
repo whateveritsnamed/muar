@@ -522,6 +522,22 @@ function checkRhythm(){
   console.log('Drum takes, shared phrasing and downbeats verified from 60 to 180 BPM.')
 }
 function checkEnsemble(){
+  const band=new Muar(44100,bank,config(2,[5,6,9],[1,2]))
+  const dynamics=[]
+  for(let i=0;i<512;i++){
+    checkStep(band)
+    if(i%128===0)dynamics.push(band.score.expression)
+  }
+  assert.ok(dynamics[2]<dynamics[1]&&dynamics[3]>dynamics[1])
+  const edited=new Muar(44100,bank,band.s)
+  const steady=new Muar(44100,bank,band.s)
+  for(let i=0;i<=16;i++){
+    if(i===12)edited.update(config(2,[4,5,6,9],[1,2,7]))
+    checkStep(edited)
+    checkStep(steady)
+    if(i===15)assert.ok(edited.score.expression<steady.score.expression)
+    if(i===16)assert.equal(edited.score.expression,steady.score.expression)
+  }
   for(const [styles,colors] of [[5,0],[[5,6,9],[1,2]],[[4,5,6,7],[3,4,7,9]],[[1,2],[5,7]]]){
     const p=new Muar(44100,bank,config(2,styles,colors,1))
     let cues=0,replies=0

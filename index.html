@@ -551,6 +551,7 @@ class Arrangement {
     this.beat=0
     this.voicing=[]
     this.arc=[.95,1.02,.98,1.04,.89,1.09,1.01,1.04,.95]
+    this.dynamics=[1,1,.83,1.08,1]
     this.version=0
     this.phrase=0
     this.compose()
@@ -1345,7 +1346,11 @@ class Arrangement {
     const duration=evolution[p.s.evolution].seconds
     this.q=15/p.bpm
     const swell=this.arc[bar]+(this.arc[bar+1]-this.arc[bar])*i/16
-    this.expression=swell*(this.bridge&&bar<2? .89:1)
+    const pass=(this.phrase-this.startPhrase)%4
+    const start=this.dynamics[pass],end=this.dynamics[pass+1]
+    const arc=start+(end-start)*(seq%128)/128
+    const ease=this.rearrange&&i>=12?1-.035*(i-11):1
+    this.expression=swell*arc*ease
     const degree=this.chords[bar],next=this.chords[(bar+1)%8]
     if(!i){
       this.assignParts(bar)
@@ -1355,7 +1360,7 @@ class Arrangement {
     const beat=i>>2
     const elapsed=this.q*(1+this.flex*(this.timing[beat+1]-this.timing[beat])*.25)
     const lag=this.random()*.006+this.q*this.swing(i)
-    const fill=bar===7&&this.version%2===1
+    const fill=bar===7&&this.version%2===1&&!this.rearrange
     const ending=duration&&bar===7&&this.progress+this.q*(16-i+64)/duration>=1
     const thin=ending&&i>=8||this.earlyBreak&&i>=12
     this.drums(i,bar,lag,fill,thin)

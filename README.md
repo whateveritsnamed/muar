@@ -26,7 +26,7 @@ On your first visit, the player opens on **Focus** with **Classical**, **Neutral
 
 The influences are musical interpretations. Some sounds, including the accordion and sitar, use recordings of those instruments. Others combine a related instrument with synthesized resonances. For example, the Japanese plucked sound uses a recording of a Vietnamese đàn tranh as its starting point.
 
-Both lists stay open while you mix. Tap a checked option to remove it. Tap the same menu row again to return to the mixer. During playback, edits keep the beat, tonal center and current theme. The tempo eases toward the new setting from the next beat. The band finishes the current bar before changing instruments, mixer levels or scale. A new kit, bass or backing instrument builds up over its first bar. Switching moods starts a new piece with your chosen genres and influences.
+Both lists stay open while you mix. Tap a checked option to remove it. Tap the same menu row again to return to the mixer. During playback, edits keep the beat, tonal center and current theme. The tempo eases toward the new setting from the next beat. When the band has time to prepare, it eases off on the last beat before changing instruments, mixer levels or scale at the bar line. A new kit, bass or backing instrument builds up over its first bar. Switching moods starts a new piece with your chosen genres and influences.
 
 Try **Hip-Hop** with **Jazz** and uncheck **Classical**. Add **Italian** and **Greek** to hear mandolin and bouzouki phrases over the shared groove.
 
