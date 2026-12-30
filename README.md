@@ -43,7 +43,7 @@ Try **Hip-Hop** with **Jazz** and uncheck **Classical**. Add **Italian** and **G
 
 With evolution on, the theme develops in eight-bar phrases. The player remembers the opening intervals and adapts them to the chords that follow. The third phrase shifts the harmony and turns the melody in the opposite direction. The fourth brings the theme back. In a mix of genres, the bass player can change every two phrases and the drum kit every four. With **Normal**, the lead and backing instruments within a genre change every 10 to 15 minutes.
 
-Between changes of theme, soloists pick up short fragments from the previous bar. A player can answer with the same spacing, turn the intervals upside down or start a beat later. The returning melody keeps its opening shape while the rest of the phrase develops.
+Between changes of theme, soloists pick up short fragments from the previous bar. A player can answer with the same spacing, turn the intervals upside down or start a beat later. When the soloist leaves an opening, a guest, the returning lead or the accompanist can answer with one or two notes from the chord. The returning melody keeps its opening shape while the rest of the phrase develops.
 
 ## Controls
 
@@ -77,7 +77,7 @@ The acoustic kit cycles through separate recordings of the same strokes. The pla
 
 Adding a genre keeps the current drummer and bassist when their roles are still available. With evolution on, each selected influence takes a two-bar solo before the rotation repeats. Adding an influence during a solo lets the current guest finish if still selected, then gives the newcomer the next solo.
 
-When you select influences, a second instrument can answer the lead on held notes, take a two-bar solo and hand the theme back. Strings and winds can join nearby notes in a single bow or breath by crossfading into the sustained part of the next recording.
+When the solo changes hands, the next player eases into the phrase. After a scale change, the lead favors a starting note shared by both scales. Strings and winds can join nearby notes in a single bow or breath by crossfading into the sustained part of the next recording.
 
 The accompaniment follows the soloist's phrasing. Classical piano can fill a rest with a different arpeggio on each return. Jazz piano leaves more space in its voicings when the lead comes in. Rock guitar alternates full downstrokes with lighter upstrokes and lets a chord ring at the end of a phrase. Electric guitar solos connect nearby notes with hammer-ons or pull-offs and introduce vibrato partway into a held note.
 

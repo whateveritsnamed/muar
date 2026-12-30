@@ -343,6 +343,49 @@ function checkDuets(){
   }
   console.log('The lead carries each phrase and the answering instrument stays in harmony.')
 }
+function checkTrading(){
+  const players=new Set()
+  let pairs=0,returns=0,pivots=0,common=0
+  for(const [styles,colors] of [[5,0],[[5,6,9],[1,2]],[[4,5,6,7],[3,4,7,9]]]){
+    const p=new Muar(44100,bank,config(2,styles,colors,1))
+    for(let i=0;i<16*128;i++){
+      const last=p.score.lastNote
+      checkStep(p)
+      const {response,steps,voicing,guest,partner,partnerKind,soloist,voice,lastNote}=p.score
+      if(!response)continue
+      const {at,first,next,second}=response
+      const step=i%16
+      if(step!==at&&step!==next)continue
+      assert.equal(lastNote,last)
+      assert.notEqual(soloist,partner)
+      assert.ok(at>steps.at(-1)&&next-at>=2&&next<=16)
+      const pitch=step===at?first:second
+      assert.ok(voicing.some(n=>(n-pitch)%12===0))
+      assert.ok(p.voices.some(v=>v.kind===partnerKind&&v.note===pitch&&v.id===partner))
+      players.add(partnerKind)
+      if(step===next)pairs++
+      if(guest&&partner===voice)returns++
+    }
+  }
+  assert.deepEqual(players,new Set([2,3]))
+  assert.ok(pairs>0&&returns>0)
+  const p=new Muar(48000,bank,config(1,[5,6,9],1))
+  const colors=[[1,6],[3,7],[2,5],[4,9],[5,8,10]]
+  for(let bar=0;bar<80;bar++){
+    const last=p.score.lastNote
+    for(let i=0;i<16;i++){
+      if(i===12)p.update(config(1,[5,6,9],colors[bar%colors.length]))
+      const started=p.score.lastNote!==last
+      checkStep(p)
+      const {previousScale,lastNote,root}=p.score
+      if(!previousScale||started||lastNote===last)continue
+      pivots++
+      if(previousScale.includes((lastNote.midi-root)%12))common++
+    }
+  }
+  assert.ok(pivots>=50&&common>=pivots*.8)
+  console.log('Partners answer in the gaps and shared notes connect changes of scale.')
+}
 function checkSoloRotation(){
   for(let size=1;size<influences.length;size++){
     const colors=Array.from({length:size},(_,i)=>i+1)
@@ -881,6 +924,7 @@ checkHarmony(process.argv.includes('--sweep'))
 checkInstruments()
 checkBlends()
 checkDuets()
+checkTrading()
 checkSoloRotation()
 checkHandoffs()
 checkRhythm()

@@ -530,6 +530,8 @@ const progressions=[
   [0,1,3,4],[0,4,1,3],[0,1,3,6],[0,6,3,1],[0,1,0,3],[0,3,6,1],[0,3,1,6]
 ]
 class Arrangement {
+  static soloLevels={drive:.6,electric:.88,reed:.89,flute:.86,horn:.88,violin:1.09,
+    mandolin:.91,bouzouki:.92,koto:.91,sitar:.94,kora:.93}
   constructor(player){
     this.player=player
     const s=player.s
@@ -569,6 +571,7 @@ class Arrangement {
   retune(){
     const scale=this.sharedScale()
     if(scale.every((pitch,i)=>pitch===this.scale[i]))return
+    this.previousScale=this.scale
     this.scale=scale
     this.findProgressions()
     this.player.releaseOutside(this.root,scale)
@@ -762,7 +765,8 @@ class Arrangement {
     const expression=kind===1? .5+.5*this.expression:this.expression
     const take=this.articulation(body||id,kind,midi,level*expression,length,slur)
     const pressure=take==='violinSoft'?1.2:take==='violin'? .88:1
-    const gain=touch*level*strength*expression*pressure*(.92+.14*this.random())
+    const balance=kind===3?Arrangement.soloLevels[id]||1:1
+    const gain=touch*level*strength*expression*pressure*balance*(.92+.14*this.random())
     lag+=kind===1?this.random()*.004:kind===2?this.random()*.01:.005+this.random()*.012
     // Inside a bow or a breath, crossfade into the sustained part of the next recording.
     const finger=slur&&(id==='electric'||id==='nylon')
@@ -1003,7 +1007,7 @@ class Arrangement {
     const classical=name==='Classical'
     const change=!bar||degree!==this.chords[bar-1]
     const sustain=g.dance&&change
-    if(!thin)this.accompany(i,bar,lag,sustain)
+    if(!thin&&(!this.response||i<this.response.at))this.accompany(i,bar,lag,sustain)
     const cushion=sustain||this.part%2||this.form===1||classical||name==='Cinematic'
     if(!i&&change&&this.keys!=='strings'&&cushion&&!(classical&&(bar===4||bar===5))){
       const layer=g.dance&&name!=='House'?'silk':'strings'
@@ -1058,6 +1062,19 @@ class Arrangement {
     const reprise=pass%4===3&&bar<2
     this.quotation=null
     this.steps=pass&&!reprise&&bar!==7&&line.length?this.developLine(line,bar,pass):line
+    this.guest=!!this.melodyColor.voice&&(bar===4||bar===5)
+    const solo=this.guest?this.melodyColor.voice:this.voice
+    this.handoff=!!this.soloist&&this.soloist!==solo
+    if(this.steps.length)this.soloist=solo
+    this.response=null
+    this.partner=null
+    const last=this.steps.at(-1)
+    if(pass&&bar%2&&bar<7&&last<=9){
+      const other=this.guest?this.voice:this.melodyColor.voice
+      this.partnerKind=other&&other!==solo?3:2
+      if(this.partnerKind===3)this.partner=other
+      else if(this.keys!==solo&&['piano','grand','felt','electric','nylon','keys'].includes(this.keys))this.partner=this.keys
+    }
     this.played=[]
   }
   // The call returns in bars three and five. Let the final answer ring into the next phrase.
@@ -1128,6 +1145,8 @@ class Arrangement {
       const color=scaleNotes&&!scaleNotes.includes(n%7)?6:0
       const backtrack=n!==previous?.from?0:previous.before===previous.n?86:distance>1?6:1
       let cost=shape+register+repeat+resolve+clash+color+backtrack+jump*.82
+      if(!index&&this.previousScale&&!this.previousScale.includes((midi-this.root)%12))cost+=20
+      if(!index&&this.handoff&&bar)cost+=jump*1.6
       if(index&&distance===1)cost-=1.4
       if(ending&&gap<5&&[0,2,4].includes((n-next+28)%7))cost-=3
       if(!bar&&recall&&!this.bridge)cost+=Math.abs(n-this.subject[index])*4
@@ -1147,15 +1166,41 @@ class Arrangement {
     this.lastNote=note
     return note
   }
-  // Answer a held note from inside the chord, leaving space for the next breath.
-  reply(midi,gap,lag){
+  harmonyNote(midi){
     const candidates=[-4,-3,-9,-8,-7,3,4,7,8,9,-5,5]
     const tones=candidates.map(d=>midi+d).filter(n=>this.voicing.some(m=>(n-m)%12===0))
     const comfort=n=>Math.abs(n-61)+Math.abs(n-midi+4)*.43
-    const note=tones.reduce((a,b)=>comfort(a)<comfort(b)?a:b)
-    const delay=Math.min(.29,this.q*gap*.26)
-    const length=this.q*Math.min(gap,7)-delay
+    return tones.reduce((a,b)=>comfort(a)<comfort(b)?a:b)
+  }
+  reply(midi,gap,lag){
+    const note=this.harmonyNote(midi)
+    const delay=Math.min(.48,this.q*Math.min(gap,8)*.42)
+    const length=this.q*Math.min(gap,8)-delay
     this.tone(this.melodyColor.voice,3,note,.26,length,-.26,lag+delay,.24)
+  }
+  // Answer on the actual beat so tempo edits also move the answering player.
+  trade(i,midi){
+    const at=i+Math.min(5,Math.round((16-i)*.47))
+    const previous=this.played.at(-2)
+    const spacing=previous?Math.min(4,i-previous.i):2
+    const first=this.harmonyNote(midi)
+    const direction=previous&&this.lastNote.n>previous.n?-1:1
+    const interval=[3,4,5].find(d=>this.voicing.some(n=>(first+direction*d-n)%12===0))
+    const next=at+spacing
+    const second=interval?first+direction*interval:first
+    const pair=next<=14&&second!==first&&second>=52&&second<=73
+    this.response={at,first,next:pair?next:16,second}
+    return at-i
+  }
+  playResponse(i,lag){
+    const {at,first,next,second}=this.response
+    if(i!==at&&i!==next)return
+    const backing=this.partnerKind===2
+    const pan=backing?-.32:this.guest? .23:-.22
+    const end=i===at?next:16
+    const beats=end-i+this.swing(end)-this.swing(i)
+    const strength=(backing? .205:.304)*(i===at?1:.86)
+    this.tone(this.partner,this.partnerKind,i===at?first:second,strength,this.q*Math.min(6,beats*.83),pan,lag,.137)
   }
   swing(i){
     if(this.kit.name==='Jazz'&&i%4===2)return .54
@@ -1175,6 +1220,7 @@ class Arrangement {
         this.replyAt=bar===7?this.steps[0]:this.steps.at(-1)
       }
     }
+    if(this.response&&!thin)this.playResponse(i,lag)
     const index=this.steps.indexOf(i)
     if(index<0||thin)return
     const answer=bar%2===1,accent=f.accents?.includes(i),ending=index===this.steps.length-1
@@ -1182,21 +1228,23 @@ class Arrangement {
     const previous=this.lastNote
     const {midi,n}=this.leadNote(degree,bar,index,gap)
     this.played.push({i,n})
-    const useColor=f.voice&&(bar===4||bar===5)
-    const voice=useColor?f.voice:this.voice
+    const voice=this.soloist
     const connected=['violin','horn','reed','sax','flute','bamboo','accordion','haze'].includes(voice)
     const interval=index?midi-previous.midi:0
     const guitar=voice==='electric'||voice==='nylon'
     const finger=guitar&&index%2===1&&i%4!==0&&Math.abs(interval)<=3&&interval!==0
     const slur=finger||connected&&interval!==0&&Math.abs(interval)<=4&&i!==8
-    const beats=Math.min(gap+this.swing(i+gap)-this.swing(i),g.quiet?12:8)
+    const space=ending&&this.partner?this.trade(i,midi):gap
+    const beats=Math.min(space+this.swing(i+space)-this.swing(i),g.quiet?12:8)
     const span=this.q*beats
     const length=span*(connected?(ending? .87:.99):ending? .79:guitar? .96:.88)
     const strength=!index? .45:accent? .425:ending? .36:.38
     const lift=1+.13*Math.sin(Math.PI*i/16)
-    const gain=strength*lift*(answer? .9:1)*(bar===4?1.09:bar===7? .94:1)
-    const pan=useColor?-.22:.23
-    const ornament=useColor&&!answer&&!index&&length>.36?f.ornament:null
+    const entrance=this.handoff? .8+.2*Math.min(1,index*.57+i/12):1
+    const gain=strength*lift*entrance*(answer? .9:1)*(bar===7? .94:1)
+    const pan=this.guest?-.22:.23
+    const ornament=this.guest&&!answer&&!index&&length>.36&&!this.previousScale?f.ornament:null
+    if(this.handoff&&!index)lag+=Math.min(.035,this.q*.18)
     let start=0
     if(ornament==='grace'){
       this.tone(voice,3,this.pitch(n-1,0),gain*.39,.052,pan,lag,.038)
@@ -1211,11 +1259,14 @@ class Arrangement {
     const tail=connected?ending? .21:.076:g.quiet? .46:ending? .31:guitar? .074:.19
     this.tone(voice,3,midi,gain,length-start,pan,lag+start,tail,slide,slur)
     if(ornament==='answer')this.tone(f.color,3,midi-12,gain*.52,.16,-.21,lag+this.q,.1)
-    if(i===this.replyAt)this.reply(midi,gap,lag)
+    if(i===this.replyAt&&!this.response)this.reply(midi,gap,lag)
   }
   step(){
     const p=this.player,seq=p.tick++,i=seq%16,bar=Math.floor(seq/16)%8
-    if(!i&&this.rearrange)this.retune()
+    if(!i){
+      this.previousScale=null
+      if(this.rearrange)this.retune()
+    }
     if(seq&&seq%128===0){
       this.advance()
       if(!this.styles.includes(this.writer))this.writeRhythm()
