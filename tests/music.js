@@ -557,6 +557,18 @@ function checkBass(){
     if(genres[g].name==='Jazz')assert.ok(walking>steps*.5)
   }
   assert.deepEqual(articulations,new Set(['first','alternate','bow','legato','pluck']))
+  const live=new Muar(44100,bank,config(2,[1,5],1))
+  const groups=[[1,6],[1,2],[5,7],[5,8],[6,9],[3,4]]
+  let previous
+  for(let i=0;i<128*16;i++){
+    const bar=i>>4
+    if(i%32===12)live.update(config(2,groups[(bar>>1)%groups.length],1+bar%10))
+    checkStep(live)
+    const bass=live.voices.find(v=>v.kind===1)
+    if(!bass)continue
+    if(previous)assert.ok(Math.abs(bass.note-previous)<=7,'The incoming bass changed octaves')
+    previous=bass.note
+  }
   console.log('Bass lines vary their articulation, move within a fifth and walk into the next chord.')
 }
 function checkEvolution(){

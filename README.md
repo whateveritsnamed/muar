@@ -71,7 +71,7 @@ On devices with Media Session support, the previous and next track controls swit
 
 On the first press of **Play**, `unpack` decodes the samples in `BANK` and `buildInstruments` creates the synthesized voices and guitar overdrive. The grand piano has soft, accented and unpedalled recordings. The violin uses two bow pressures and short strokes. The saxophone has straight, vibrato and staccato notes. The sampler chooses the articulation from the phrase dynamics and note length, then transposes the nearest recording using its measured tuning.
 
-`Arrangement` writes eight-bar phrases and keeps a short history of motifs and chord progressions. It chooses chords that fit the scale and moves individual notes as little as possible between chords. The bass can take an inversion to keep the line in range. Classical and Cinematic switch between bowed and plucked bass phrases. Jazz alternates two takes of a plucked double bass and walks into the next chord by step.
+`Arrangement` writes eight-bar phrases and keeps a short history of motifs and chord progressions. It chooses chords that fit the scale and moves individual notes as little as possible between chords. When the bass changes instruments, the incoming player can start on an inversion near the last note and move back into its usual register. Classical and Cinematic switch between bowed and plucked bass phrases. Jazz alternates two takes of a plucked double bass and walks into the next chord by step.
 
 The acoustic kit cycles through separate recordings of the same strokes. The players push and relax the beat together inside each bar, returning to the selected tempo on the next downbeat. Electronic, House and Techno keep a straight clock when they lead the rhythm section.
 

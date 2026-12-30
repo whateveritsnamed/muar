@@ -841,16 +841,18 @@ class Arrangement {
     }
   }
   bassPitch(degree,choices,moving){
-    const floor=this.low.bass==='cello'?36:this.low.bass==='upright'?30:28
-    const center=floor+7
+    const bottom=this.low.bass==='cello'?36:this.low.bass==='upright'?30:28
+    const center=bottom+7,previous=this.lastBass??center
+    // At a handoff, leave room for the nearest inversion before returning to the new register.
+    const floor=Math.min(bottom,previous+3),top=Math.max(bottom+16,previous-3)
     let best=Infinity,note
     // Choose an inversion if taking the root would jump out of the player's register.
     const options=[...choices,degree,degree+4,degree+2]
     for(let i=0;i<options.length;i++){
       const pitch=this.pitch(options[i],0)
       const first=pitch+12*Math.ceil((floor-pitch)/12)
-      for(let n=first;n<=floor+16;n+=12){
-        const distance=Math.abs(n-(this.lastBass??center))
+      for(let n=first;n<=top;n+=12){
+        const distance=Math.abs(n-previous)
         const repeat=moving&&this.lastBass===n
         const cost=distance+Math.abs(n-center)*.47+i*(moving?1.6:8)+(repeat?11:0)+(distance>7?70:0)
         if(cost<best){
