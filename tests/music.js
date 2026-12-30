@@ -438,7 +438,7 @@ function checkWindTakes(){
 }
 function checkReturningTakes(){
   const p=new Muar(48000,bank,config(2,5))
-  for(const id of ['sax','reed','flute','horn','piano','harp','steel','folk']){
+  for(const id of ['sax','reed','flute','horn','piano','harp','steel','folk','electric','drive','nylon']){
     const alt=id+'Alt'
     for(const note of bank[alt]){
       const pitch=Math.round(note.root)
@@ -461,6 +461,32 @@ function checkReturningTakes(){
     }
   }
   console.log('Returning notes can use distinct recorded attacks when the full note fits.')
+}
+function checkGuitarReturns(){
+  for(const [m,g,seed,id] of [[1,4,345,'nylon'],[2,7,199,'electric']]){
+    const p=new Muar(44100,bank,{...config(m,g,0,0),seed})
+    const first=[]
+    let strokes=0,slurs=0,bends=0
+    for(let i=0;i<128*4;i++){
+      checkStep(p)
+      const v=p.voices.find(v=>v.kind===3&&v.id===id)
+      if(!v)continue
+      const t=i%128
+      if(i<128)first[t]=v
+      const last=first[t]
+      assert.equal(last.note,v.note)
+      assert.equal(last.release,v.release)
+      if(!!v.pos!==!!last.pos)slurs++
+      if(!v.pos&&!last.pos&&v.buf!==last.buf&&v.attack!==last.attack&&v.tail!==last.tail)strokes++
+      if(!v.vibrato)continue
+      assert.ok(v.vibrato.start>p.fs*.15&&v.vibrato.start<v.release)
+      assert.ok(v.vibrato.depth>0&&v.vibrato.depth<.007)
+      if(v.vibrato.start!==last.vibrato.start&&v.vibrato.rate!==last.vibrato.rate)bends++
+    }
+    assert.ok(strokes&&slurs,'Missing alternate picks or fingered notes on '+id)
+    if(id==='electric')assert.ok(bends,'Electric guitar vibrato repeats on a fixed clock')
+  }
+  console.log('Guitar phrases change picking, damping, fingering and vibrato on a return.')
 }
 function checkSustains(){
   const players=new Set(['violin','horn','sax','reed','flute','cello','strings','accordion'])
@@ -1287,6 +1313,7 @@ checkInstruments()
 checkBowStrokes()
 checkWindTakes()
 checkReturningTakes()
+checkGuitarReturns()
 checkSustains()
 checkPressure()
 checkTempoGestures()

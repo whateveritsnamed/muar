@@ -77,7 +77,7 @@ The grand piano has soft, accented and unpedalled recordings. The violin alterna
 
 Saxophone and flute favor a straight tone in the middle of a run and recorded vibrato on longer notes and phrase endings. Detached notes on clarinet, saxophone, flute and horn can use staccato recordings. The horn also uses muted notes in the middle register.
 
-On a return to the same pitch, the soloist can use another recording of the note. These takes cover upright piano, concert and folk harps, strumstick, saxophone, clarinet, horn and flute. The player checks the recording length at the performed pitch, including the release. A connected flute note can use expressive vibrato without starting a new breath.
+On a return to the same pitch, the soloist can use another recording of the note. These takes cover upright piano, concert and folk harps, classical and electric guitars, strumstick, saxophone, clarinet, horn and flute. The player checks the recording length at the performed pitch, including the release. A connected flute note can use expressive vibrato without starting a new breath.
 
 `Arrangement` writes eight-bar phrases and keeps a short history of motifs and chord progressions. It chooses chords that fit the scale and moves individual notes as little as possible between chords. When the bass changes instruments, the incoming player can start on an inversion near the last note and move back into its usual register. Classical and Cinematic switch between bowed and plucked bass phrases. Jazz alternates two takes of a plucked double bass and walks into the next chord by step.
 
@@ -95,7 +95,9 @@ Inside a slur, the player keeps the pressure up, starts the next recording insid
 
 When the tempo changes, held bows and breaths adjust their remaining duration within the available recording. They keep their pitch and continue from the current pressure. After a rest or a change from plucked to bowed bass, the player uses a fresh attack.
 
-The accompaniment follows the soloist's phrasing. Classical piano can fill a rest with a different arpeggio on each return. Jazz piano leaves more space in its voicings when the lead comes in. Rock guitar alternates full downstrokes with lighter upstrokes and lets a chord ring at the end of a phrase. Electric guitar solos connect nearby notes with hammer-ons or pull-offs and introduce vibrato partway into a held note.
+On plucked strings and piano, a firmer touch brings out the attack and damps the ringing sooner. When a guitar phrase returns, the player can pick a note that was previously played with a hammer-on or pull-off. On a held electric guitar note, the onset, width and speed of vibrato follow the same gesture.
+
+The accompaniment follows the soloist's phrasing. Classical piano can fill a rest with a different arpeggio on each return. Jazz piano leaves more space in its voicings when the lead comes in. Rock guitar alternates full downstrokes with lighter upstrokes and lets a chord ring at the end of a phrase.
 
 `Muar` sequences the notes on the audio clock and mixes six parts in stereo. Cubic interpolation resamples each recording. Short reflections arrive from both sides of the room before the longer reverberation builds up. Low frequencies stay near the center. A linked compressor and peak limiter apply the same gain to both channels to preserve the stereo image. When a scale changes, notes shared by both scales can keep ringing. Starting a new piece fades the previous notes and echoes while the room sound decays naturally.
 
