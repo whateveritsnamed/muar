@@ -824,7 +824,6 @@ class Arrangement {
       this.bowStarts[midi]=this.bow[kind]
       return this.bow[kind]
     }
-    if(id==='cello'&&length>.91&&length<2.6&&(this.phrase+Math.floor((this.player.tick-1)/16)+this.figure)%3===1)return 'celloVib'
     if(!slur&&!carry&&length<.215){
       if(id==='sax'||id==='reed'||id==='flute'&&midi>=66)return this.shortTake(id,midi)
       if(id==='horn'&&(midi<=62||midi>=72))return 'hornShort'
@@ -840,9 +839,16 @@ class Arrangement {
     const available=((note.L.length-1)/note.rate-offset)/2**(distance/12)
     return Math.abs(distance)<=3.6&&available>=duration+.04
   }
-  bassTake(id,pitch,duration,weight){
-    if(id!=='upright'&&id!=='electricBass')return id
+  bassTake(id,pitch,duration,weight,offset){
     const key=Math.round(pitch),previous=this.bassTakes[key]
+    if(id==='cello'){
+      const warm=.35+.26*weight+(previous==='cello'? .21:previous==='celloVib'?-.24:0)
+      const vibrato=offset?this.bow[1]==='celloVib':duration>1.13&&this.rhythmVariation()<warm
+      const take=vibrato&&this.fits('celloVib',pitch,duration,offset)?'celloVib':id
+      this.bassTakes[key]=this.bow[1]=take
+      return take
+    }
+    if(id!=='upright'&&id!=='electricBass')return id
     const upright=id==='upright'
     const pick=this.low.name==='Rock'&&this.rhythm.pick
     const first=pick?'electricPick':id
@@ -859,17 +865,17 @@ class Arrangement {
     this.bassTakes[key]=take
     return take
   }
-  returningTake(take,pitch,touch,length,tail,offset){
+  returningTake(take,pitch,touch,length,tail,offset,backing=false){
     const alt=take+'Alt'
     if(!this.player.bank[alt]||length<.115||offset&&take!=='flute')return take
-    const history=this.attacks[take]??=[]
+    const history=this.attacks[backing?'chord:'+take:take]??=[]
     const key=Math.round(pitch)
     const last=history[key]
     history[key]=take
     if(last!==take)return take
     if(!this.fits(alt,pitch,length+tail,offset))return take
-    const chance=.68+(touch-.38)*1.5
-    if(this.variation()>chance)return take
+    const chance=backing? .45+.19*this.rhythm.drive:.68+(touch-.38)*1.5
+    if((backing?this.rhythmVariation():this.variation())>chance)return take
     history[key]=alt
     return alt
   }
@@ -905,8 +911,8 @@ class Arrangement {
     const position=finger? .071-.019*contact:slur?bodyStart+draw()*.263:0
     const offset=join?position:0
     let take=stroke
-    if(kind===3)take=this.returningTake(stroke,midi+detune,level*expression,length,tail,offset)
-    if(kind===1)take=this.bassTake(stroke,midi+detune,length+tail,motion)
+    if(kind===3||kind===2)take=this.returningTake(stroke,midi+detune,level*expression,length,tail,offset,kind===2)
+    if(kind===1)take=this.bassTake(stroke,midi+detune,length+tail,motion,offset)
     const blend=finger? .017:id==='cello'? .089:id==='violin'? .054:.037
     const attack=join?blend*(1-.22*motion):.004-.003*contact
     // Let the recorded player carry the attack. The quieter resonances follow a few ms later.

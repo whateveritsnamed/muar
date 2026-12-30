@@ -1079,6 +1079,45 @@ function checkAccompaniment(){
   assert.ok(firm[0].release<relaxed[0].release)
   console.log('Piano responses, repeated keys and guitar strokes verified.')
 }
+function checkBackingTakes(){
+  const heard=new Set()
+  const melody=voices=>voices.filter(v=>v.kind===3).map(v=>v.buf)
+  for(const g of [5,7]){
+    const state=config(2,g,0,0)
+    const p=new Muar(44100,bank,state),other=new Muar(44100,bank,state)
+    const select=other.score.returningTake.bind(other.score)
+    other.score.returningTake=(...args)=>args.at(-1)?args[0]:select(...args)
+    for(let i=0;i<128*6;i++){
+      checkStep(p)
+      checkStep(other)
+      assert.equal(p.score.performanceSeed,other.score.performanceSeed)
+      assert.equal(p.score.seed,other.score.seed)
+      const lead=melody(p.voices),control=melody(other.voices)
+      assert.equal(lead.length,control.length)
+      for(let j=0;j<lead.length;j++)assert.equal(lead[j],control[j])
+      for(const v of p.voices){
+        if(v.kind!==2||!bank[v.id+'Alt']?.includes(v.buf))continue
+        heard.add(v.id)
+        assert.ok(v.pos+(v.release+v.tail)*v.ratio<v.buf.L.length-1)
+      }
+    }
+  }
+  const bowed=new Muar(24000,bank,config(2,6,0,0))
+  let bow
+  for(const notes of performedSteps(bowed,256)){
+    const v=notes.find(v=>v.kind===1&&v.id==='cello')
+    if(!v)continue
+    const warm=bank.celloVib.includes(v.buf)
+    if(v.joined&&warm){
+      assert.ok(bow,'A slur changed to a new vibrato stroke')
+      heard.add('slur')
+    }
+    if(warm)assert.ok(v.pos+(v.release+v.tail)*v.ratio<v.buf.L.length-1)
+    bow=warm
+  }
+  assert.deepEqual(heard,new Set(['piano','drive','slur']))
+  console.log('Chord attacks and bowed bass takes fit their releases and preserve solo recordings.')
+}
 function checkPlucks(){
   const layers=['uprightFirm','electricFinger','electricPick','electricPickAlt']
   const heard=new Set()
@@ -1584,6 +1623,7 @@ checkRhythmReturns()
 checkEnsemble()
 checkRhythmAnswers()
 checkAccompaniment()
+checkBackingTakes()
 checkPlucks()
 checkBass()
 checkBassMotion()

@@ -79,6 +79,8 @@ Saxophone and flute favor a straight tone in the middle of a run and recorded vi
 
 On a return to the same pitch, the soloist can use another recording of the note. These takes cover upright piano, concert and folk harps, classical and electric guitars, strumstick, saxophone, clarinet, horn and flute. The player checks the recording length at the performed pitch, including the release. A connected flute note can use expressive vibrato without starting a new breath.
 
+The accompanist tracks repeated pitches separately so a chord cannot use up the soloist's next attack. The bowed bass can change vibrato on a new stroke and keep it through a slur when the recording is long enough.
+
 `Arrangement` writes eight-bar phrases and keeps a short history of motifs and chord progressions. It chooses chords that fit the scale and moves individual notes as little as possible between chords. When the bass changes instruments, the incoming player can start on an inversion near the last note and move back into its usual register. Classical and Cinematic switch between bowed and plucked bass phrases. Jazz alternates two takes of a plucked double bass and walks into the next chord by step.
 
 The acoustic kit cycles through separate recordings of the same strokes. The players push and relax the beat together inside each bar, returning to the selected tempo on the next downbeat. As a solo develops, the bass and kick can pick out a syncopated note together. They ease off when another instrument answers. Electronic, House and Techno keep a straight clock when they lead the rhythm section.
